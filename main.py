@@ -74019,7 +74019,7 @@ class PolicyDetailModal(AnimatedDialog):
         self.setWindowTitle(_t("📋 Policy Detail Modal & Waiting Period Tracker"))
         self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint | Qt.WindowType.WindowCloseButtonHint)
         self.setMinimumSize(1020, 700)
-        self.resize(1120, 760)
+        self.resize(1140, 810)
         self.setStyleSheet("""
             QDialog { background-color: #0b1120; color: #f8fafc; }
             QLabel { color: #e2e8f0; background: transparent; }
@@ -130242,6 +130242,742 @@ class ModernSolarPaybackCalculator(ModernCalculatorDialog):
         self.chart.set_data({"Net Solar Investment": max(1, net_inv), "25-Year Savings": max(1, savings_25y)})
 
 
+class _EvIceTcoChartWidget(QWidget):
+    """Custom dark-theme chart: cumulative EV vs ICE TCO curve + stacked breakdown bars."""
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.model = None
+        self.fuel_label = "Petrol"
+        self.include_resale = True
+        self.setMinimumSize(480, 340)
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def set_model(self, model, fuel_label="Petrol", include_resale=True):
+        self.model = model
+        self.fuel_label = fuel_label
+        self.include_resale = include_resale
+        self.update()
+
+    @staticmethod
+    def _fmt_compact(val):
+        sym = get_currency_symbol("INR")
+        sign = "-" if val < 0 else ""
+        av = abs(val)
+        if av >= 1e7:
+            return f"{sign}{sym}{av / 1e7:.2f}Cr"
+        if av >= 1e5:
+            return f"{sign}{sym}{av / 1e5:.1f}L"
+        if av >= 1e3:
+            return f"{sign}{sym}{av / 1e3:.0f}K"
+        return f"{sign}{sym}{av:.0f}"
+
+    def paintEvent(self, event):
+        if not self.model:
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        w, h = self.width(), self.height()
+        pad_l, pad_r, pad_t = 68, 22, 34
+
+        # Background card
+        bg_rect = QRectF(0, 0, w, h)
+        painter.setBrush(QBrush(QColor(255, 255, 255, 10)))
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        painter.drawRoundedRect(bg_rect.adjusted(1, 1, -1, -1), 12, 12)
+
+        ev_color = QColor("#2ecc71")
+        ice_color = QColor("#f97316")
+
+        # Reserve exact bottom space for stacked breakdown bars + legend so nothing ever clips
+        bar_section_h = 148
+        curve_bottom = max(pad_t + 90, h - bar_section_h)
+        plot_w = max(80, w - pad_l - pad_r)
+        plot_h = max(70, curve_bottom - pad_t)
+
+        # Header & legend
+        painter.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
+        painter.setPen(QColor("#e2e8f0"))
+        curve_title = _t("Cumulative Cost Curve") + (" " + _t("(Gross Outflow)") if not self.include_resale else " " + _t("(Net incl. Resale at End)"))
+        painter.drawText(QRectF(16, 8, w - 200, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, curve_title)
+
+        lx = w - 190
+        painter.setBrush(QBrush(ev_color))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.drawRoundedRect(QRectF(lx, 13, 12, 10), 3, 3)
+        painter.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
+        painter.setPen(QColor("#cbd5e1"))
+        painter.drawText(QRectF(lx + 16, 8, 42, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, _t("EV"))
+
+        painter.setBrush(QBrush(ice_color))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.drawRoundedRect(QRectF(lx + 62, 13, 12, 10), 3, 3)
+        painter.setPen(QColor("#cbd5e1"))
+        painter.drawText(QRectF(lx + 78, 8, 96, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, _t(self.fuel_label))
+
+        ev_series = self.model["ev_cum_gross"][:]
+        ice_series = self.model["ice_cum_gross"][:]
+        if self.include_resale and len(ev_series) > 1:
+            ev_series[-1] = self.model["ev_net_tco"]
+            ice_series[-1] = self.model["ice_net_tco"]
+
+        years = len(ev_series) - 1
+        max_val = max(max(ev_series), max(ice_series), 1.0)
+        min_val = min(0.0, min(ev_series), min(ice_series))
+        span = max(1.0, max_val - min_val)
+        y_max = max_val + span * 0.08
+        y_min = min_val
+
+        def to_xy(yr_idx, val):
+            px = pad_l + (yr_idx / max(1, years)) * plot_w
+            py = pad_t + (1.0 - (val - y_min) / max(1.0, y_max - y_min)) * plot_h
+            return QPointF(px, py)
+
+        # Grid lines
+        grid_steps = 4
+        painter.setFont(QFont("Segoe UI", 8))
+        for i in range(grid_steps + 1):
+            gv = y_min + (i / grid_steps) * (y_max - y_min)
+            gy = pad_t + (1.0 - i / grid_steps) * plot_h
+            painter.setPen(QPen(QColor(255, 255, 255, 20), 1, Qt.PenStyle.DashLine))
+            painter.drawLine(QPointF(pad_l, gy), QPointF(w - pad_r, gy))
+            painter.setPen(QColor("#94a3b8"))
+            painter.drawText(QRectF(4, gy - 9, pad_l - 10, 18), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, self._fmt_compact(gv))
+
+        # X axis labels
+        step_x = 1 if years <= 10 else 2
+        for y in range(0, years + 1):
+            if y % step_x == 0 or y == years:
+                pt = to_xy(y, y_min)
+                painter.setPen(QColor("#94a3b8"))
+                lbl = f"Y{y}"
+                painter.drawText(QRectF(pt.x() - 16, curve_bottom + 4, 32, 16), Qt.AlignmentFlag.AlignCenter, lbl)
+
+        # Build paths
+        def draw_series(series, color):
+            path = QPainterPath()
+            pts = [to_xy(i, v) for i, v in enumerate(series)]
+            path.moveTo(pts[0])
+            for p in pts[1:]:
+                path.lineTo(p)
+            painter.setPen(QPen(color, 2.5))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawPath(path)
+
+            # Soft fill under line
+            fill_path = QPainterPath(path)
+            fill_path.lineTo(QPointF(pts[-1].x(), curve_bottom))
+            fill_path.lineTo(QPointF(pts[0].x(), curve_bottom))
+            fill_path.closeSubpath()
+            fc = QColor(color)
+            fc.setAlpha(26)
+            painter.setBrush(QBrush(fc))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawPath(fill_path)
+
+            # End dot
+            painter.setBrush(QBrush(color))
+            painter.setPen(QPen(QColor("#0f172a"), 1.5))
+            painter.drawEllipse(pts[-1], 4.5, 4.5)
+
+        draw_series(ice_series, ice_color)
+        draw_series(ev_series, ev_color)
+
+        # Break-even marker (only when crossing happens strictly after year 0 within horizon)
+        be_year = self.model["breakeven_year"]
+        if be_year is not None and 0 < be_year <= years:
+            idx_lo = min(years - 1, int(be_year))
+            frac = be_year - idx_lo
+            be_val = ev_series[idx_lo] + frac * (ev_series[idx_lo + 1] - ev_series[idx_lo])
+            be_pt = to_xy(be_year, be_val)
+            painter.setPen(QPen(QColor("#38bdf8"), 1.4, Qt.PenStyle.DashLine))
+            painter.drawLine(QPointF(be_pt.x(), pad_t), QPointF(be_pt.x(), curve_bottom))
+            painter.setBrush(QBrush(QColor("#38bdf8")))
+            painter.setPen(QPen(QColor("#0f172a"), 1.5))
+            painter.drawEllipse(be_pt, 5, 5)
+            tag_font = QFont("Segoe UI", 8, QFont.Weight.Bold)
+            painter.setFont(tag_font)
+            tag_text = f"Break-even {be_year:.1f}y"
+            tag_w = max(108, painter.fontMetrics().horizontalAdvance(tag_text) + 18)
+            tx = min(max(pad_l, be_pt.x() - tag_w / 2), w - pad_r - tag_w)
+            painter.setBrush(QBrush(QColor("#0ea5e9")))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawRoundedRect(QRectF(tx, pad_t + 2, tag_w, 19), 5, 5)
+            painter.setPen(QColor("white"))
+            painter.drawText(QRectF(tx, pad_t + 2, tag_w, 19), Qt.AlignmentFlag.AlignCenter, tag_text)
+
+        # Divider before stacked breakdown bars
+        bar_top = curve_bottom + 34
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        painter.drawLine(QPointF(16, bar_top - 8), QPointF(w - 16, bar_top - 8))
+
+        painter.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
+        painter.setPen(QColor("#e2e8f0"))
+        painter.drawText(QRectF(16, bar_top, w - 32, 18), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, _t("Total Cost Breakdown"))
+
+        seg_colors = [
+            ("Upfront (net)" if self.include_resale else "Upfront", QColor("#6366f1")),
+            ("Energy / Fuel", QColor("#f59e0b")),
+            ("Maint. & Ins.", QColor("#06b6d4")),
+            ("Battery", QColor("#ec4899")),
+        ]
+
+        ev_up = self.model["ev_upfront"] - (self.model["ev_resale"] if self.include_resale else 0.0)
+        ice_up = self.model["ice_upfront"] - (self.model["ice_resale"] if self.include_resale else 0.0)
+        ev_parts = [max(0.0, ev_up), self.model["ev_energy_total"], self.model["ev_maint_ins_total"], self.model["ev_battery_total"]]
+        ice_parts = [max(0.0, ice_up), self.model["ice_energy_total"], self.model["ice_maint_ins_total"], 0.0]
+
+        max_bar = max(sum(ev_parts), sum(ice_parts), 1.0)
+        bar_area_x = pad_l + 6
+        bar_area_w = max(80, w - bar_area_x - 86)
+        bar_h = 22
+
+        rows = [
+            (_t("EV"), ev_parts, self.model["ev_net_tco"] if self.include_resale else self.model["ev_gross_tco"], bar_top + 28),
+            (_t(self.fuel_label), ice_parts, self.model["ice_net_tco"] if self.include_resale else self.model["ice_gross_tco"], bar_top + 60),
+        ]
+        for label, parts, total_val, ry in rows:
+            painter.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
+            painter.setPen(QColor("#e2e8f0"))
+            painter.drawText(QRectF(12, ry, pad_l - 12, bar_h), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, label)
+
+            cx = bar_area_x
+            painter.setBrush(QBrush(QColor(255, 255, 255, 16)))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawRoundedRect(QRectF(bar_area_x, ry, bar_area_w, bar_h), 5, 5)
+            for idx, pv in enumerate(parts):
+                if pv <= 0:
+                    continue
+                sw = (pv / max_bar) * bar_area_w
+                painter.setBrush(QBrush(seg_colors[idx][1]))
+                painter.drawRoundedRect(QRectF(cx, ry, max(2.0, sw), bar_h), 3, 3)
+                cx += sw
+
+            painter.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
+            painter.setPen(QColor("#f8fafc"))
+            painter.drawText(QRectF(bar_area_x + bar_area_w + 8, ry, 74, bar_h), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self._fmt_compact(total_val))
+
+        # Breakdown legend (auto-spaced via font metrics)
+        leg_y = bar_top + 88
+        leg_x = 16
+        leg_font = QFont("Segoe UI", 8)
+        painter.setFont(leg_font)
+        fm = painter.fontMetrics()
+        for name, col in seg_colors:
+            disp = _t(name)
+            tw = fm.horizontalAdvance(disp)
+            painter.setBrush(QBrush(col))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawRoundedRect(QRectF(leg_x, leg_y + 3, 10, 10), 2, 2)
+            painter.setPen(QColor("#94a3b8"))
+            painter.drawText(QRectF(leg_x + 14, leg_y, tw + 6, 16), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, disp)
+            leg_x += 14 + tw + 18
+
+
+class ModernEvVsIceCalculator(ModernCalculatorDialog):
+    """EV vs Petrol/Diesel Total Cost of Ownership (TCO) & Break-Even Calculator."""
+
+    _ICE_PRESETS = {
+        "Petrol": {
+            "ice_price": 1200000,
+            "fuel_price": 102.0,
+            "ice_mileage": 15.0,
+            "ice_maint": 12000,
+            "ice_ins": 26000,
+            "ice_resale_pct": 35,
+            "co2_per_litre": 2.31,
+        },
+        "Diesel": {
+            "ice_price": 1380000,
+            "fuel_price": 92.0,
+            "ice_mileage": 19.0,
+            "ice_maint": 16000,
+            "ice_ins": 30000,
+            "ice_resale_pct": 33,
+            "co2_per_litre": 2.68,
+        },
+    }
+
+    def __init__(self, parent=None):
+        super().__init__(_t("EV vs. Petrol/Diesel Car TCO Calculator"), parent)
+        self.resize(1120, 760)
+        self.setMinimumSize(960, 660)
+        self._build_ui()
+        self.calculate()
+
+    @staticmethod
+    def _fmt_inr(val):
+        sym = get_currency_symbol("INR")
+        sign = "-" if val < 0 else ""
+        n = int(round(abs(val)))
+        s = str(n)
+        if len(s) <= 3:
+            formatted = s
+        else:
+            last3 = s[-3:]
+            rest = s[:-3]
+            groups = []
+            while len(rest) > 2:
+                groups.insert(0, rest[-2:])
+                rest = rest[:-2]
+            if rest:
+                groups.insert(0, rest)
+            formatted = ",".join(groups) + "," + last3
+        return f"{sign}{sym} {formatted}"
+
+    @classmethod
+    def compute_tco_model(
+        cls,
+        horizon_years=8,
+        annual_km=15000,
+        inflation_pct=5.0,
+        fuel_type="Petrol",
+        ev_price=1550000,
+        ev_subsidy=0,
+        ev_charger_cost=35000,
+        ev_efficiency=7.0,
+        home_share_pct=80.0,
+        home_tariff=8.0,
+        public_tariff=18.0,
+        ev_maint=5500,
+        ev_ins=32000,
+        ev_resale_pct=30.0,
+        ev_battery_cost=0.0,
+        ice_price=1200000,
+        fuel_price=102.0,
+        ice_mileage=15.0,
+        ice_maint=12000,
+        ice_ins=26000,
+        ice_resale_pct=35.0,
+        include_resale=True,
+    ):
+        """Pure calculation helper returning yearly cumulative TCO curves and summary metrics."""
+        years = max(1, int(round(horizon_years)))
+        km_yr = max(1.0, float(annual_km))
+        infl = max(0.0, float(inflation_pct)) / 100.0
+        eff = max(0.1, float(ev_efficiency))
+        mileage = max(0.1, float(ice_mileage))
+        home_share = max(0.0, min(100.0, float(home_share_pct))) / 100.0
+
+        ev_upfront = max(0.0, float(ev_price) - float(ev_subsidy)) + max(0.0, float(ev_charger_cost))
+        ice_upfront = max(0.0, float(ice_price))
+        blended_ev_rate = (home_share * max(0.0, float(home_tariff))) + ((1.0 - home_share) * max(0.0, float(public_tariff)))
+
+        ev_cum_gross = [ev_upfront]
+        ice_cum_gross = [ice_upfront]
+        ev_energy_total = 0.0
+        ice_energy_total = 0.0
+        ev_maint_ins_total = 0.0
+        ice_maint_ins_total = 0.0
+        ev_battery_total = 0.0
+
+        for y in range(1, years + 1):
+            energy_factor = (1.0 + infl) ** (y - 1)
+            maint_factor = (1.04) ** (y - 1)
+            ins_factor = max(0.55, 0.93 ** (y - 1))
+
+            e_energy = (km_yr / eff) * blended_ev_rate * energy_factor
+            i_energy = (km_yr / mileage) * max(0.0, float(fuel_price)) * energy_factor
+            e_mi = (max(0.0, float(ev_maint)) * maint_factor) + (max(0.0, float(ev_ins)) * ins_factor)
+            i_mi = (max(0.0, float(ice_maint)) * maint_factor) + (max(0.0, float(ice_ins)) * ins_factor)
+            e_bat = max(0.0, float(ev_battery_cost)) if (y == 8 and ev_battery_cost > 0) else 0.0
+
+            ev_energy_total += e_energy
+            ice_energy_total += i_energy
+            ev_maint_ins_total += e_mi
+            ice_maint_ins_total += i_mi
+            ev_battery_total += e_bat
+
+            ev_cum_gross.append(ev_cum_gross[-1] + e_energy + e_mi + e_bat)
+            ice_cum_gross.append(ice_cum_gross[-1] + i_energy + i_mi)
+
+        ev_resale = max(0.0, float(ev_price)) * max(0.0, min(100.0, float(ev_resale_pct))) / 100.0
+        ice_resale = max(0.0, float(ice_price)) * max(0.0, min(100.0, float(ice_resale_pct))) / 100.0
+
+        ev_gross_tco = ev_cum_gross[-1]
+        ice_gross_tco = ice_cum_gross[-1]
+        ev_net_tco = ev_gross_tco - ev_resale
+        ice_net_tco = ice_gross_tco - ice_resale
+
+        # Break-even calculation along the selected curve
+        ev_curve = ev_cum_gross[:]
+        ice_curve = ice_cum_gross[:]
+        if include_resale:
+            ev_curve[-1] = ev_net_tco
+            ice_curve[-1] = ice_net_tco
+
+        breakeven_year = None
+        if ev_curve[0] <= ice_curve[0]:
+            breakeven_year = 0.0
+        else:
+            for y in range(1, years + 1):
+                d_prev = ev_curve[y - 1] - ice_curve[y - 1]
+                d_curr = ev_curve[y] - ice_curve[y]
+                if d_prev > 0 and d_curr <= 0:
+                    denom = d_prev - d_curr
+                    frac = (d_prev / denom) if denom > 0 else 0.0
+                    breakeven_year = (y - 1) + frac
+                    break
+
+        total_km = km_yr * years
+        ev_eval = ev_net_tco if include_resale else ev_gross_tco
+        ice_eval = ice_net_tco if include_resale else ice_gross_tco
+        savings = ice_eval - ev_eval  # positive => EV saves money
+
+        # Energy-only Year-1 running cost per km
+        ev_energy_cpk = blended_ev_rate / eff
+        ice_energy_cpk = max(0.0, float(fuel_price)) / mileage
+
+        # Net CO2 estimate (ICE tailpipe minus India grid emission factor ~0.71 kg CO2/kWh)
+        co2_per_l = cls._ICE_PRESETS.get(fuel_type, cls._ICE_PRESETS["Petrol"])["co2_per_litre"]
+        ice_co2_kg = (total_km / mileage) * co2_per_l
+        ev_co2_kg = (total_km / eff) * 0.71
+        co2_saved_tonnes = (ice_co2_kg - ev_co2_kg) / 1000.0
+
+        return {
+            "years": years,
+            "total_km": total_km,
+            "ev_upfront": ev_upfront,
+            "ice_upfront": ice_upfront,
+            "ev_energy_total": ev_energy_total,
+            "ice_energy_total": ice_energy_total,
+            "ev_maint_ins_total": ev_maint_ins_total,
+            "ice_maint_ins_total": ice_maint_ins_total,
+            "ev_battery_total": ev_battery_total,
+            "ev_resale": ev_resale,
+            "ice_resale": ice_resale,
+            "ev_gross_tco": ev_gross_tco,
+            "ice_gross_tco": ice_gross_tco,
+            "ev_net_tco": ev_net_tco,
+            "ice_net_tco": ice_net_tco,
+            "ev_eval": ev_eval,
+            "ice_eval": ice_eval,
+            "savings": savings,
+            "ev_cpk": ev_eval / total_km,
+            "ice_cpk": ice_eval / total_km,
+            "ev_energy_cpk": ev_energy_cpk,
+            "ice_energy_cpk": ice_energy_cpk,
+            "blended_ev_rate": blended_ev_rate,
+            "breakeven_year": breakeven_year,
+            "breakeven_km": (breakeven_year * km_yr) if breakeven_year is not None else None,
+            "co2_saved_tonnes": co2_saved_tonnes,
+            "ev_cum_gross": ev_cum_gross,
+            "ice_cum_gross": ice_cum_gross,
+        }
+
+    def _section_label(self, text, color="#38bdf8"):
+        lbl = QLabel(_t(text))
+        lbl.setStyleSheet(f"color: {color}; font-size: 12px; font-weight: 800; letter-spacing: 0.6px; margin-top: 6px; background: transparent; border: none;")
+        return lbl
+
+    def _make_kpi_card(self, title, value, sub, accent="#38bdf8"):
+        card = QFrame()
+        card.setStyleSheet(f"""
+            QFrame {{
+                background: rgba(255,255,255,0.05);
+                border: 1px solid rgba(255,255,255,0.10);
+                border-top: 2px solid {accent};
+                border-radius: 10px;
+                padding: 8px 10px;
+            }}
+        """)
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(6, 4, 6, 4)
+        lay.setSpacing(2)
+        t_lbl = QLabel(_t(title))
+        t_lbl.setStyleSheet("color: #94a3b8; font-size: 10px; font-weight: 700; border: none; background: transparent;")
+        v_lbl = QLabel(value)
+        v_lbl.setStyleSheet(f"color: {accent}; font-size: 16px; font-weight: 800; border: none; background: transparent;")
+        s_lbl = QLabel(sub)
+        s_lbl.setStyleSheet("color: #cbd5e1; font-size: 10px; border: none; background: transparent;")
+        s_lbl.setWordWrap(True)
+        lay.addWidget(t_lbl)
+        lay.addWidget(v_lbl)
+        lay.addWidget(s_lbl)
+        return card, v_lbl, s_lbl
+
+    def _build_ui(self):
+        # Scrollable left input column
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setMinimumWidth(365)
+        scroll.setMaximumWidth(420)
+        scroll.setStyleSheet("""
+            QScrollArea { background: transparent; border: none; }
+            QScrollBar:vertical { background: rgba(255,255,255,0.03); width: 6px; border-radius: 3px; }
+            QScrollBar::handle:vertical { background: rgba(255,255,255,0.18); border-radius: 3px; min-height: 24px; }
+        """)
+        left_panel = QWidget()
+        left_panel.setStyleSheet("background: transparent;")
+        ll = QVBoxLayout(left_panel)
+        ll.setContentsMargins(4, 2, 12, 8)
+        ll.setSpacing(10)
+
+        # Top preset row
+        top_row = QHBoxLayout()
+        top_row.setSpacing(8)
+        fuel_lbl = QLabel(_t("Compare EV vs:"))
+        fuel_lbl.setStyleSheet("color: #e2e8f0; font-size: 12px; font-weight: bold; background: transparent; border: none;")
+        self.fuel_combo = QComboBox()
+        self.fuel_combo.addItems(["Petrol", "Diesel"])
+        self.fuel_combo.setStyleSheet("""
+            QComboBox { background: #1e293b; color: white; border: 1px solid #334155; border-radius: 6px; padding: 4px 10px; font-weight: bold; }
+            QComboBox QAbstractItemView { background: #1e293b; color: white; selection-background-color: #3498db; }
+        """)
+        self.reset_btn = QPushButton(_t("Reset"))
+        self.reset_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.reset_btn.setStyleSheet("""
+            QPushButton { background: rgba(255,255,255,0.08); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 4px 10px; font-size: 11px; }
+            QPushButton:hover { background: rgba(255,255,255,0.16); }
+        """)
+        top_row.addWidget(fuel_lbl)
+        top_row.addWidget(self.fuel_combo, 1)
+        top_row.addWidget(self.reset_btn)
+        ll.addLayout(top_row)
+
+        self.resale_chk = QCheckBox(_t("Deduct estimated resale value from TCO"))
+        self.resale_chk.setChecked(True)
+        self.resale_chk.setStyleSheet("color: #cbd5e1; font-size: 12px; background: transparent; border: none;")
+        ll.addWidget(self.resale_chk)
+
+        # Shared usage controls
+        ll.addWidget(self._section_label("USAGE & ASSUMPTIONS", "#38bdf8"))
+        self.horizon = ModernInputGroup("Ownership Horizon", 1, 15, 8, " Yr", 1)
+        self.annual_km = ModernInputGroup("Annual Driving", 2000, 50000, 15000, " km", 1000)
+        self.inflation = ModernInputGroup("Fuel / Tariff Inflation", 0, 15, 5, "%", 0.5)
+        for w in (self.horizon, self.annual_km, self.inflation):
+            ll.addWidget(w)
+
+        # EV controls
+        ll.addWidget(self._section_label("⚡ ELECTRIC VEHICLE (EV)", "#2ecc71"))
+        self.ev_price = ModernInputGroup("EV On-Road Price", 500000, 8000000, 1550000, " ₹", 25000)
+        self.ev_subsidy = ModernInputGroup("EV Subsidy / Tax Benefit", 0, 300000, 0, " ₹", 10000)
+        self.ev_charger = ModernInputGroup("Home Charger Setup", 0, 150000, 35000, " ₹", 5000)
+        self.ev_eff = ModernInputGroup("EV Efficiency", 3.5, 12.0, 7.0, " km/kWh", 0.5)
+        self.home_share = ModernInputGroup("Home Charging Share", 0, 100, 80, "%", 5)
+        self.home_tariff = ModernInputGroup("Home Electricity Rate", 0, 20, 8.0, " ₹/kWh", 0.5)
+        self.public_tariff = ModernInputGroup("Public Fast Charge Rate", 8, 35, 18.0, " ₹/kWh", 0.5)
+        self.ev_maint = ModernInputGroup("EV Annual Maintenance", 1000, 40000, 5500, " ₹", 500)
+        self.ev_ins = ModernInputGroup("EV Annual Insurance (Yr 1)", 10000, 120000, 32000, " ₹", 1000)
+        self.ev_resale = ModernInputGroup("EV Resale Value", 5, 70, 30, "%", 1)
+        self.ev_battery = ModernInputGroup("Year-8 Battery Reserve", 0, 600000, 0, " ₹", 25000)
+        for w in (
+            self.ev_price, self.ev_subsidy, self.ev_charger, self.ev_eff,
+            self.home_share, self.home_tariff, self.public_tariff,
+            self.ev_maint, self.ev_ins, self.ev_resale, self.ev_battery,
+        ):
+            ll.addWidget(w)
+
+        # ICE controls
+        self.ice_hdr = self._section_label("⛽ PETROL CAR", "#f97316")
+        ll.addWidget(self.ice_hdr)
+        self.ice_price = ModernInputGroup("Car On-Road Price", 400000, 8000000, 1200000, " ₹", 25000)
+        self.fuel_price = ModernInputGroup("Fuel Price", 50, 160, 102.0, " ₹/L", 1)
+        self.ice_mileage = ModernInputGroup("Real-World Mileage", 6.0, 30.0, 15.0, " km/L", 0.5)
+        self.ice_maint = ModernInputGroup("Annual Maintenance", 2000, 60000, 12000, " ₹", 500)
+        self.ice_ins = ModernInputGroup("Annual Insurance (Yr 1)", 8000, 120000, 26000, " ₹", 1000)
+        self.ice_resale = ModernInputGroup("Resale Value", 5, 75, 35, "%", 1)
+        for w in (self.ice_price, self.fuel_price, self.ice_mileage, self.ice_maint, self.ice_ins, self.ice_resale):
+            ll.addWidget(w)
+
+        ll.addStretch()
+        scroll.setWidget(left_panel)
+
+        # Right analytics panel
+        right_panel = QWidget()
+        right_panel.setStyleSheet("background: transparent;")
+        rl = QVBoxLayout(right_panel)
+        rl.setContentsMargins(10, 2, 4, 2)
+        rl.setSpacing(10)
+
+        self.verdict_card = QFrame()
+        self.verdict_card.setStyleSheet("""
+            QFrame {
+                background: rgba(46, 204, 113, 0.12);
+                border: 1px solid rgba(46, 204, 113, 0.35);
+                border-radius: 12px;
+                padding: 10px 14px;
+            }
+        """)
+        vl = QVBoxLayout(self.verdict_card)
+        vl.setContentsMargins(6, 4, 6, 4)
+        vl.setSpacing(2)
+        self.res_verdict = QLabel("")
+        self.res_verdict.setStyleSheet("font-size: 20px; font-weight: 800; color: #2ecc71; background: transparent; border: none;")
+        self.res_verdict_sub = QLabel("")
+        self.res_verdict_sub.setStyleSheet("font-size: 12px; color: #cbd5e1; background: transparent; border: none;")
+        vl.addWidget(self.res_verdict)
+        vl.addWidget(self.res_verdict_sub)
+        rl.addWidget(self.verdict_card)
+
+        kpi_row = QHBoxLayout()
+        kpi_row.setSpacing(10)
+        c1, self.kpi_be_val, self.kpi_be_sub = self._make_kpi_card("BREAK-EVEN POINT", "-", "", "#38bdf8")
+        c2, self.kpi_cpk_val, self.kpi_cpk_sub = self._make_kpi_card("TOTAL COST / KM", "-", "", "#f59e0b")
+        c3, self.kpi_co2_val, self.kpi_co2_sub = self._make_kpi_card("EST. NET CO₂ SAVED", "-", "", "#2ecc71")
+        kpi_row.addWidget(c1, 1)
+        kpi_row.addWidget(c2, 1)
+        kpi_row.addWidget(c3, 1)
+        rl.addLayout(kpi_row)
+
+        self.chart_widget = _EvIceTcoChartWidget()
+        rl.addWidget(self.chart_widget, 1)
+
+        # Compact totals row
+        self.res_breakdown = QLabel("")
+        self.res_breakdown.setMinimumHeight(46)
+        self.res_breakdown.setStyleSheet("color: #94a3b8; font-size: 11px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 8px 12px;")
+        self.res_breakdown.setWordWrap(True)
+        rl.addWidget(self.res_breakdown)
+
+        note = QLabel(_t("Assumptions: 4%/yr maintenance inflation; insurance tapers 7%/yr (55% IDV floor); CO₂ uses India grid 0.71 kg/kWh vs Petrol 2.31 / Diesel 2.68 kg/L."))
+        note.setStyleSheet("color: #64748b; font-size: 10px; background: transparent; border: none;")
+        note.setWordWrap(True)
+        rl.addWidget(note)
+
+        self.content_layout.addWidget(scroll, 0)
+        self.content_layout.addWidget(right_panel, 1)
+
+        # Wire signals
+        self.fuel_combo.currentTextChanged.connect(self._on_fuel_changed)
+        self.resale_chk.toggled.connect(self.calculate)
+        self.reset_btn.clicked.connect(self._reset_defaults)
+        for grp in (
+            self.horizon, self.annual_km, self.inflation,
+            self.ev_price, self.ev_subsidy, self.ev_charger, self.ev_eff,
+            self.home_share, self.home_tariff, self.public_tariff,
+            self.ev_maint, self.ev_ins, self.ev_resale, self.ev_battery,
+            self.ice_price, self.fuel_price, self.ice_mileage, self.ice_maint,
+            self.ice_ins, self.ice_resale,
+        ):
+            grp.valueChanged.connect(self.calculate)
+
+    def _apply_ice_preset(self, fuel_type):
+        preset = self._ICE_PRESETS.get(fuel_type, self._ICE_PRESETS["Petrol"])
+        self.ice_hdr.setText(_t(f"⛽ {fuel_type.upper()} CAR"))
+        widgets = (self.ice_price, self.fuel_price, self.ice_mileage, self.ice_maint, self.ice_ins, self.ice_resale)
+        for w in widgets:
+            w.blockSignals(True)
+        self.ice_price.set_value(preset["ice_price"])
+        self.fuel_price.set_value(preset["fuel_price"])
+        self.ice_mileage.set_value(preset["ice_mileage"])
+        self.ice_maint.set_value(preset["ice_maint"])
+        self.ice_ins.set_value(preset["ice_ins"])
+        self.ice_resale.set_value(preset["ice_resale_pct"])
+        for w in widgets:
+            w.blockSignals(False)
+
+    def _on_fuel_changed(self, fuel_type):
+        self._apply_ice_preset(fuel_type)
+        self.calculate()
+
+    def _reset_defaults(self):
+        fuel_type = self.fuel_combo.currentText()
+        all_ev = (
+            (self.horizon, 8), (self.annual_km, 15000), (self.inflation, 5),
+            (self.ev_price, 1550000), (self.ev_subsidy, 0), (self.ev_charger, 35000),
+            (self.ev_eff, 7.0), (self.home_share, 80), (self.home_tariff, 8.0),
+            (self.public_tariff, 18.0), (self.ev_maint, 5500), (self.ev_ins, 32000),
+            (self.ev_resale, 30), (self.ev_battery, 0),
+        )
+        for w, val in all_ev:
+            w.blockSignals(True)
+            w.set_value(val)
+            w.blockSignals(False)
+        self.resale_chk.blockSignals(True)
+        self.resale_chk.setChecked(True)
+        self.resale_chk.blockSignals(False)
+        self._apply_ice_preset(fuel_type)
+        self.calculate()
+
+    def calculate(self):
+        fuel_type = self.fuel_combo.currentText() or "Petrol"
+        include_resale = self.resale_chk.isChecked()
+        m = self.compute_tco_model(
+            horizon_years=self.horizon.value(),
+            annual_km=self.annual_km.value(),
+            inflation_pct=self.inflation.value(),
+            fuel_type=fuel_type,
+            ev_price=self.ev_price.value(),
+            ev_subsidy=self.ev_subsidy.value(),
+            ev_charger_cost=self.ev_charger.value(),
+            ev_efficiency=self.ev_eff.value(),
+            home_share_pct=self.home_share.value(),
+            home_tariff=self.home_tariff.value(),
+            public_tariff=self.public_tariff.value(),
+            ev_maint=self.ev_maint.value(),
+            ev_ins=self.ev_ins.value(),
+            ev_resale_pct=self.ev_resale.value(),
+            ev_battery_cost=self.ev_battery.value(),
+            ice_price=self.ice_price.value(),
+            fuel_price=self.fuel_price.value(),
+            ice_mileage=self.ice_mileage.value(),
+            ice_maint=self.ice_maint.value(),
+            ice_ins=self.ice_ins.value(),
+            ice_resale_pct=self.ice_resale.value(),
+            include_resale=include_resale,
+        )
+
+        savings = m["savings"]
+        yrs = m["years"]
+        total_km = m["total_km"]
+        mode_tag = _t("Net TCO incl. resale") if include_resale else _t("Gross cash outflow")
+
+        if abs(savings) < 1000:
+            self.res_verdict.setText(_t("Virtually a Tie over") + f" {yrs} " + _t("Years"))
+            self.res_verdict.setStyleSheet("font-size: 20px; font-weight: 800; color: #38bdf8; background: transparent; border: none;")
+            self.verdict_card.setStyleSheet("QFrame { background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.35); border-radius: 12px; padding: 10px 14px; }")
+        elif savings > 0:
+            pct = (savings / max(1.0, m["ice_eval"])) * 100.0
+            self.res_verdict.setText(f"⚡ {_t('EV Saves')} {self._fmt_inr(savings)} {_t('over')} {yrs} {_t('yrs')} ({pct:.1f}% {_t('cheaper')})")
+            self.res_verdict.setStyleSheet("font-size: 19px; font-weight: 800; color: #2ecc71; background: transparent; border: none;")
+            self.verdict_card.setStyleSheet("QFrame { background: rgba(46,204,113,0.12); border: 1px solid rgba(46,204,113,0.35); border-radius: 12px; padding: 10px 14px; }")
+        else:
+            ice_save = -savings
+            pct = (ice_save / max(1.0, m["ev_eval"])) * 100.0
+            self.res_verdict.setText(f"⛽ {_t(fuel_type)} {_t('Saves')} {self._fmt_inr(ice_save)} {_t('over')} {yrs} {_t('yrs')} ({pct:.1f}% {_t('cheaper')})")
+            self.res_verdict.setStyleSheet("font-size: 19px; font-weight: 800; color: #f97316; background: transparent; border: none;")
+            self.verdict_card.setStyleSheet("QFrame { background: rgba(249,115,22,0.12); border: 1px solid rgba(249,115,22,0.35); border-radius: 12px; padding: 10px 14px; }")
+
+        self.res_verdict_sub.setText(
+            f"{mode_tag}  •  EV: {self._fmt_inr(m['ev_eval'])}  vs  {fuel_type}: {self._fmt_inr(m['ice_eval'])}  ({total_km:,.0f} km)"
+        )
+
+        # KPI 1: Break-even
+        be = m["breakeven_year"]
+        if be is None:
+            self.kpi_be_val.setText(f"> {yrs} {_t('Years')}")
+            self.kpi_be_sub.setText(_t("Increase horizon or annual km to break even"))
+        elif be == 0.0:
+            self.kpi_be_val.setText(_t("Day 1"))
+            self.kpi_be_sub.setText(_t("EV upfront cost is already lower"))
+        else:
+            self.kpi_be_val.setText(f"{be:.1f} {_t('Years')}")
+            self.kpi_be_sub.setText(f"~{m['breakeven_km']:,.0f} km {_t('driven')}")
+
+        # KPI 2: Cost per km
+        sym = get_currency_symbol("INR")
+        self.kpi_cpk_val.setText(f"{sym}{m['ev_cpk']:.1f} vs {sym}{m['ice_cpk']:.1f}")
+        self.kpi_cpk_sub.setText(f"{_t('Yr-1 energy:')} {sym}{m['ev_energy_cpk']:.2f} vs {sym}{m['ice_energy_cpk']:.2f}/km")
+
+        # KPI 3: CO2
+        co2_t = m["co2_saved_tonnes"]
+        self.kpi_co2_val.setText(f"{co2_t:+.1f} t" if co2_t < 0 else f"{co2_t:.1f} t")
+        trees = max(0, int(round(co2_t * 45)))
+        self.kpi_co2_sub.setText(f"{_t('Blended EV rate:')} {sym}{m['blended_ev_rate']:.1f}/kWh" + (f" • ≈{trees} {_t('tree-yrs')}" if co2_t > 0 else ""))
+
+        # Totals summary strip
+        self.res_breakdown.setText(
+            f"⚡ EV — {_t('Upfront:')} {self._fmt_inr(m['ev_upfront'])} | {_t('Energy:')} {self._fmt_inr(m['ev_energy_total'])} | "
+            f"{_t('Maint+Ins:')} {self._fmt_inr(m['ev_maint_ins_total'])} | {_t('Resale:')} {self._fmt_inr(m['ev_resale'])}\n"
+            f"⛽ {fuel_type} — {_t('Upfront:')} {self._fmt_inr(m['ice_upfront'])} | {_t('Fuel:')} {self._fmt_inr(m['ice_energy_total'])} | "
+            f"{_t('Maint+Ins:')} {self._fmt_inr(m['ice_maint_ins_total'])} | {_t('Resale:')} {self._fmt_inr(m['ice_resale'])}"
+        )
+
+        self.chart_widget.set_model(m, fuel_label=fuel_type, include_resale=include_resale)
+
+
 class ToolsCalculatorsWidget(QWidget):
     def __init__(self, db, main_window):
         super().__init__()
@@ -130317,6 +131053,7 @@ class ToolsCalculatorsWidget(QWidget):
             ("SCSS Calculator", "Senior Income", "👴", self._open_scss),
             ("CTC vs Take-Home", "Paycheck Breakdown", "💼", self._open_ctc_takehome),
             ("Solar Rooftop ROI", "Energy & Payback", "☀️", self._open_solar_roi),
+            ("EV vs Petrol/Diesel", "Car TCO & Break-Even", "⚡", self._open_ev_vs_ice),
         ]
         
         row, col = 0, 0
@@ -130528,6 +131265,10 @@ class ToolsCalculatorsWidget(QWidget):
 
     def _open_solar_roi(self):
         d = ModernSolarPaybackCalculator(self)
+        d.exec()
+
+    def _open_ev_vs_ice(self):
+        d = ModernEvVsIceCalculator(self)
         d.exec()
 
     def _open_salary(self):
