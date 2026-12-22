@@ -130978,15 +130978,1123 @@ class ModernEvVsIceCalculator(ModernCalculatorDialog):
         self.chart_widget.set_model(m, fuel_label=fuel_type, include_resale=include_resale)
 
 
+def _fmt_inr_indian(val):
+    """Format a numeric rupee value using Indian lakh/crore grouping."""
+    sym = get_currency_symbol("INR")
+    sign = "-" if val < 0 else ""
+    s = str(int(round(abs(val))))
+    if len(s) <= 3:
+        return f"{sign}{sym} {s}"
+    last3, rest, groups = s[-3:], s[:-3], []
+    while len(rest) > 2:
+        groups.insert(0, rest[-2:])
+        rest = rest[:-2]
+    if rest:
+        groups.insert(0, rest)
+    return f"{sign}{sym} {','.join(groups)},{last3}"
+
+
+def _fmt_inr_compact(val):
+    """Compact axis/bar rupee label (₹K, ₹L, ₹Cr)."""
+    sym = get_currency_symbol("INR")
+    sign = "-" if val < 0 else ""
+    av = abs(val)
+    if av >= 1e7:
+        return f"{sign}{sym}{av / 1e7:.2f}Cr"
+    if av >= 1e5:
+        return f"{sign}{sym}{av / 1e5:.1f}L"
+    if av >= 1e3:
+        return f"{sign}{sym}{av / 1e3:.0f}K"
+    return f"{sign}{sym}{av:.0f}"
+
+
+# ==================== 1. POST OFFICE MIS (POMIS) CALCULATOR ====================
+
+class _PomisChartWidget(QWidget):
+    """Stacked yearly chart showing cumulative MIS payout vs RD-reinvested maturity corpus."""
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.model = None
+        self.setMinimumSize(460, 290)
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def set_model(self, model):
+        self.model = model
+        self.update()
+
+    def paintEvent(self, event):
+        if not self.model:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.width(), self.height()
+        p.setBrush(QBrush(QColor(255, 255, 255, 10)))
+        p.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        p.drawRoundedRect(QRectF(1, 1, w - 2, h - 2), 12, 12)
+
+        p.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
+        p.setPen(QColor("#e2e8f0"))
+        p.drawText(QRectF(16, 10, w - 220, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, _t("5-Year MIS & RD Growth"))
+
+        legend = [("Direct MIS Interest", QColor("#38bdf8")), ("Extra RD Interest", QColor("#2ecc71"))]
+        lx = w - 292
+        p.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
+        for name, col in legend:
+            p.setBrush(QBrush(col))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.drawRoundedRect(QRectF(lx, 15, 10, 10), 2, 2)
+            p.setPen(QColor("#cbd5e1"))
+            p.drawText(QRectF(lx + 14, 10, 128, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, _t(name))
+            lx += 142
+
+        pad_l, pad_r, pad_t, pad_b = 64, 24, 46, 38
+        plot_w = max(80, w - pad_l - pad_r)
+        plot_h = max(80, h - pad_t - pad_b)
+        years = self.model["yearly"]
+        max_val = max(max(y["cum_total"] for y in years), 1.0) * 1.15
+
+        # Grid lines
+        p.setFont(QFont("Segoe UI", 8))
+        for i in range(5):
+            gv = max_val * (i / 4.0)
+            gy = pad_t + (1.0 - i / 4.0) * plot_h
+            p.setPen(QPen(QColor(255, 255, 255, 20), 1, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(pad_l, gy), QPointF(w - pad_r, gy))
+            p.setPen(QColor("#94a3b8"))
+            p.drawText(QRectF(4, gy - 9, pad_l - 10, 18), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, _fmt_inr_compact(gv))
+
+        slot = plot_w / max(1, len(years))
+        bw = min(58.0, slot * 0.56)
+        for idx, y in enumerate(years):
+            cx = pad_l + slot * (idx + 0.5)
+            bx = cx - bw / 2.0
+            mis_h = (y["cum_mis"] / max_val) * plot_h
+            rd_h = (y["cum_rd_bonus"] / max_val) * plot_h
+            by_mis = pad_t + plot_h - mis_h
+
+            p.setBrush(QBrush(QColor("#38bdf8")))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.drawRoundedRect(QRectF(bx, by_mis, bw, mis_h), 4, 4)
+
+            if rd_h > 0.5:
+                p.setBrush(QBrush(QColor("#2ecc71")))
+                p.drawRoundedRect(QRectF(bx, by_mis - rd_h, bw, rd_h), 4, 4)
+
+            p.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
+            p.setPen(QColor("#f8fafc"))
+            p.drawText(QRectF(cx - 38, by_mis - rd_h - 18, 76, 16), Qt.AlignmentFlag.AlignCenter, _fmt_inr_compact(y["cum_total"]))
+            p.setPen(QColor("#94a3b8"))
+            p.drawText(QRectF(cx - 24, pad_t + plot_h + 6, 48, 18), Qt.AlignmentFlag.AlignCenter, f"Year {y['year']}")
+
+
+class ModernPomisCalculator(ModernCalculatorDialog):
+    """Post Office Monthly Income Scheme (POMIS) Calculator with RD Reinvestment Boost."""
+
+    _ACCOUNT_CAPS = {"Single Account (Max ₹9L)": 900000, "Joint Account (Max ₹15L)": 1500000}
+
+    def __init__(self, parent=None):
+        super().__init__(_t("Post Office MIS (POMIS) Calculator"), parent)
+        self.resize(1060, 690)
+        self.setMinimumSize(920, 600)
+        self._build_ui()
+        self.calculate()
+
+    @classmethod
+    def compute_pomis_model(cls, principal=900000, mis_rate_pct=7.4, tax_slab_pct=0.0, reinvest_rd=True, rd_rate_pct=6.7, years=5):
+        p = max(1000.0, float(principal))
+        r_mis = max(0.0, float(mis_rate_pct)) / 100.0
+        tax = max(0.0, min(50.0, float(tax_slab_pct))) / 100.0
+        r_rd = max(0.0, float(rd_rate_pct)) / 100.0
+        yrs = max(1, int(years))
+        months = yrs * 12
+
+        monthly_gross = p * r_mis / 12.0
+        monthly_tax = monthly_gross * tax
+        monthly_net = monthly_gross - monthly_tax
+
+        # Post Office RD compounds quarterly: (1 + r/4)**4 - 1 effective annual -> monthly equivalent
+        eff_monthly_rd = ((1.0 + r_rd / 4.0) ** 4) ** (1.0 / 12.0) - 1.0
+        rd_balance = 0.0
+        yearly = []
+        for m in range(1, months + 1):
+            if reinvest_rd:
+                rd_balance = (rd_balance + monthly_net) * (1.0 + eff_monthly_rd)
+            if m % 12 == 0:
+                yr = m // 12
+                cum_mis_net = monthly_net * m
+                rd_bonus = max(0.0, rd_balance - cum_mis_net) if reinvest_rd else 0.0
+                yearly.append({
+                    "year": yr,
+                    "cum_mis": cum_mis_net,
+                    "cum_rd_bonus": rd_bonus,
+                    "cum_total": cum_mis_net + rd_bonus,
+                })
+
+        total_gross_int = monthly_gross * months
+        total_tax = monthly_tax * months
+        total_net_mis = monthly_net * months
+        rd_bonus_total = yearly[-1]["cum_rd_bonus"] if yearly else 0.0
+        maturity_corpus = p + total_net_mis + rd_bonus_total
+        eff_yield_pct = (((maturity_corpus / p) ** (1.0 / yrs)) - 1.0) * 100.0
+
+        return {
+            "principal": p,
+            "monthly_gross": monthly_gross,
+            "monthly_net": monthly_net,
+            "annual_gross": monthly_gross * 12.0,
+            "total_gross_int": total_gross_int,
+            "total_tax": total_tax,
+            "total_net_mis": total_net_mis,
+            "rd_bonus_total": rd_bonus_total,
+            "maturity_corpus": maturity_corpus,
+            "eff_yield_pct": eff_yield_pct,
+            "yearly": yearly,
+        }
+
+    def _make_kpi(self, title, val, sub, color):
+        card = QFrame()
+        card.setStyleSheet(f"QFrame {{ background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-top: 2px solid {color}; border-radius: 10px; padding: 8px; }}")
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(6, 4, 6, 4)
+        lay.setSpacing(2)
+        t = QLabel(_t(title)); t.setStyleSheet("color: #94a3b8; font-size: 10px; font-weight: 700; border: none; background: transparent;")
+        v = QLabel(val); v.setStyleSheet(f"color: {color}; font-size: 16px; font-weight: 800; border: none; background: transparent;")
+        s = QLabel(sub); s.setStyleSheet("color: #cbd5e1; font-size: 10px; border: none; background: transparent;")
+        lay.addWidget(t); lay.addWidget(v); lay.addWidget(s)
+        return card, v, s
+
+    def _build_ui(self):
+        left = QWidget()
+        ll = QVBoxLayout(left)
+        ll.setContentsMargins(4, 2, 12, 8)
+        ll.setSpacing(14)
+
+        lbl_acc = QLabel(_t("Account Type"))
+        lbl_acc.setStyleSheet("color: #e2e8f0; font-size: 12px; font-weight: bold; background: transparent; border: none;")
+        self.acc_combo = QComboBox()
+        self.acc_combo.addItems(list(self._ACCOUNT_CAPS.keys()))
+        self.acc_combo.setStyleSheet("QComboBox { background: #1e293b; color: white; border: 1px solid #334155; border-radius: 6px; padding: 6px 10px; font-weight: bold; } QComboBox QAbstractItemView { background: #1e293b; color: white; }")
+        ll.addWidget(lbl_acc)
+        ll.addWidget(self.acc_combo)
+
+        self.principal = ModernInputGroup("Deposit Amount", 1000, 1500000, 900000, " ₹", 10000)
+        self.mis_rate = ModernInputGroup("POMIS Interest Rate", 4.0, 12.0, 7.4, "%", 0.1)
+        self.rd_chk = QCheckBox(_t("Reinvest monthly payout into Post Office RD"))
+        self.rd_chk.setChecked(True)
+        self.rd_chk.setStyleSheet("color: #cbd5e1; font-size: 12px; background: transparent; border: none;")
+        self.rd_rate = ModernInputGroup("Post Office RD Rate", 4.0, 12.0, 6.7, "%", 0.1)
+
+        lbl_tax = QLabel(_t("Income Tax Slab (POMIS interest is taxable)"))
+        lbl_tax.setStyleSheet("color: #aaa; font-size: 12px; background: transparent; border: none;")
+        self.tax_combo = QComboBox()
+        self.tax_combo.addItems(["0% (No Tax)", "5%", "10%", "15%", "20%", "30%"])
+        self.tax_combo.setStyleSheet("QComboBox { background: #1e293b; color: white; border: 1px solid #334155; border-radius: 6px; padding: 5px 10px; } QComboBox QAbstractItemView { background: #1e293b; color: white; }")
+
+        self.cap_note = QLabel(_t("Official 5-year lock-in. Single cap: ₹9,00,000 | Joint cap: ₹15,00,000."))
+        self.cap_note.setStyleSheet("color: #94a3b8; font-size: 11px; background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.22); border-radius: 8px; padding: 8px;")
+        self.cap_note.setWordWrap(True)
+
+        for w in (self.principal, self.mis_rate, self.rd_chk, self.rd_rate, lbl_tax, self.tax_combo, self.cap_note):
+            ll.addWidget(w)
+        ll.addStretch()
+
+        right = QWidget()
+        rl = QVBoxLayout(right)
+        rl.setContentsMargins(10, 2, 4, 2)
+        rl.setSpacing(10)
+
+        self.hero_card = QFrame()
+        self.hero_card.setStyleSheet("QFrame { background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.35); border-radius: 12px; padding: 10px 14px; }")
+        hl = QVBoxLayout(self.hero_card)
+        hl.setContentsMargins(6, 4, 6, 4)
+        self.res_monthly = QLabel("")
+        self.res_monthly.setStyleSheet("font-size: 22px; font-weight: 800; color: #38bdf8; border: none; background: transparent;")
+        self.res_monthly_sub = QLabel("")
+        self.res_monthly_sub.setStyleSheet("font-size: 12px; color: #cbd5e1; border: none; background: transparent;")
+        hl.addWidget(self.res_monthly); hl.addWidget(self.res_monthly_sub)
+        rl.addWidget(self.hero_card)
+
+        kr = QHBoxLayout(); kr.setSpacing(10)
+        c1, self.k_mat_v, self.k_mat_s = self._make_kpi("5-YR MATURITY VALUE", "-", "", "#2ecc71")
+        c2, self.k_int_v, self.k_int_s = self._make_kpi("TOTAL INTEREST GAINED", "-", "", "#f59e0b")
+        c3, self.k_yld_v, self.k_yld_s = self._make_kpi("EFFECTIVE YIELD", "-", "", "#a855f7")
+        for c in (c1, c2, c3):
+            kr.addWidget(c, 1)
+        rl.addLayout(kr)
+
+        self.chart_w = _PomisChartWidget()
+        rl.addWidget(self.chart_w, 1)
+
+        note = QLabel(_t("Note: POMIS pays monthly simple interest (no TDS, no Sec 80C). Reinvesting monthly payouts in a 5-year PO RD (quarterly compounding) maximizes final corpus."))
+        note.setStyleSheet("color: #64748b; font-size: 10px; background: transparent; border: none;")
+        note.setWordWrap(True)
+        rl.addWidget(note)
+
+        self.content_layout.addWidget(left, 4)
+        self.content_layout.addWidget(right, 6)
+
+        self.acc_combo.currentTextChanged.connect(self._on_acc_changed)
+        self.rd_chk.toggled.connect(self.calculate)
+        self.tax_combo.currentTextChanged.connect(self.calculate)
+        for g in (self.principal, self.mis_rate, self.rd_rate):
+            g.valueChanged.connect(self.calculate)
+
+    def _on_acc_changed(self, txt):
+        cap = self._ACCOUNT_CAPS.get(txt, 900000)
+        if self.principal.value() > cap:
+            self.principal.set_value(cap)
+        self.calculate()
+
+    def calculate(self):
+        cap = self._ACCOUNT_CAPS.get(self.acc_combo.currentText(), 900000)
+        dep = min(self.principal.value(), cap)
+        capped = self.principal.value() > cap
+        tax_txt = self.tax_combo.currentText().split("%")[0].strip()
+        tax_pct = float(tax_txt) if tax_txt.replace(".", "").isdigit() else 0.0
+        reinvest = self.rd_chk.isChecked()
+        self.rd_rate.setEnabled(reinvest)
+
+        m = self.compute_pomis_model(dep, self.mis_rate.value(), tax_pct, reinvest, self.rd_rate.value(), 5)
+        self.res_monthly.setText(f"{_fmt_inr_indian(m['monthly_net'])} / {_t('month')}")
+        extra = f"  ({_t('Capped at')} {_fmt_inr_indian(cap)})" if capped else ""
+        self.res_monthly_sub.setText(f"{_t('Pre-tax:')} {_fmt_inr_indian(m['monthly_gross'])}/mo  •  {_t('Annual:')} {_fmt_inr_indian(m['annual_gross'])}{extra}")
+
+        self.k_mat_v.setText(_fmt_inr_compact(m["maturity_corpus"]))
+        self.k_mat_s.setText(f"{_t('Principal + Net Int')}{' + RD' if reinvest else ''}")
+        self.k_int_v.setText(_fmt_inr_compact(m["total_net_mis"] + m["rd_bonus_total"]))
+        self.k_int_s.setText(f"{_t('RD Bonus:')} {_fmt_inr_indian(m['rd_bonus_total'])}" if reinvest else f"{_t('Tax paid:')} {_fmt_inr_indian(m['total_tax'])}")
+        self.k_yld_v.setText(f"{m['eff_yield_pct']:.2f}% p.a.")
+        self.k_yld_s.setText(_t("Annualized net CAGR"))
+        self.chart_w.set_model(m)
+
+
+# ==================== 2. HOME LOAN BALANCE TRANSFER CALCULATOR ====================
+
+class _BalanceTransferChartWidget(QWidget):
+    """Balance curve (Current vs Refinanced) + total cost comparison bars."""
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.model = None
+        self.setMinimumSize(460, 320)
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def set_model(self, model):
+        self.model = model
+        self.update()
+
+    def paintEvent(self, event):
+        if not self.model:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.width(), self.height()
+        p.setBrush(QBrush(QColor(255, 255, 255, 10)))
+        p.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        p.drawRoundedRect(QRectF(1, 1, w - 2, h - 2), 12, 12)
+
+        pad_l, pad_r, pad_t = 66, 22, 36
+        bar_h_area = 142
+        curve_bottom = max(pad_t + 90, h - bar_h_area)
+        plot_w = max(80, w - pad_l - pad_r)
+        plot_h = max(70, curve_bottom - pad_t)
+
+        p.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
+        p.setPen(QColor("#e2e8f0"))
+        p.drawText(QRectF(16, 10, w - 220, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, _t("Outstanding Principal Curve"))
+
+        lx = w - 205
+        p.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
+        for label, col in (("Current Bank", QColor("#f97316")), ("New Bank", QColor("#2ecc71"))):
+            p.setBrush(QBrush(col)); p.setPen(Qt.PenStyle.NoPen)
+            p.drawRoundedRect(QRectF(lx, 15, 10, 10), 2, 2)
+            p.setPen(QColor("#cbd5e1"))
+            p.drawText(QRectF(lx + 14, 10, 82, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, _t(label))
+            lx += 98
+
+        cur_s = self.model["cur_bal_yearly"]
+        new_s = self.model["new_bal_yearly"]
+        max_yr = max(len(cur_s), len(new_s)) - 1
+        max_bal = max(cur_s[0], new_s[0], 1.0) * 1.06
+
+        p.setFont(QFont("Segoe UI", 8))
+        for i in range(5):
+            gv = max_bal * (i / 4.0)
+            gy = pad_t + (1.0 - i / 4.0) * plot_h
+            p.setPen(QPen(QColor(255, 255, 255, 20), 1, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(pad_l, gy), QPointF(w - pad_r, gy))
+            p.setPen(QColor("#94a3b8"))
+            p.drawText(QRectF(4, gy - 9, pad_l - 10, 18), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, _fmt_inr_compact(gv))
+
+        def draw_curve(series, col):
+            path = QPainterPath()
+            for idx, val in enumerate(series):
+                px = pad_l + (idx / max(1, max_yr)) * plot_w
+                py = pad_t + (1.0 - val / max_bal) * plot_h
+                if idx == 0:
+                    path.moveTo(QPointF(px, py))
+                else:
+                    path.lineTo(QPointF(px, py))
+            p.setPen(QPen(col, 2.5))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPath(path)
+
+        draw_curve(cur_s, QColor("#f97316"))
+        draw_curve(new_s, QColor("#2ecc71"))
+
+        step = 1 if max_yr <= 10 else max(2, max_yr // 8)
+        for yr in range(0, max_yr + 1):
+            if yr % step == 0 or yr == max_yr:
+                px = pad_l + (yr / max(1, max_yr)) * plot_w
+                p.setPen(QColor("#94a3b8"))
+                p.drawText(QRectF(px - 16, curve_bottom + 4, 32, 16), Qt.AlignmentFlag.AlignCenter, f"Y{yr}")
+
+        # Bottom bars: Total Interest + Switching Fee
+        bt = curve_bottom + 32
+        p.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        p.drawLine(QPointF(16, bt - 8), QPointF(w - 16, bt - 8))
+        p.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
+        p.setPen(QColor("#e2e8f0"))
+        p.drawText(QRectF(16, bt, w - 32, 18), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, _t("Interest + Switching Cost Comparison"))
+
+        cur_cost = self.model["cur_total_interest"]
+        new_cost = self.model["new_total_interest"] + self.model["switch_cost"]
+        max_c = max(cur_cost, new_cost, 1.0)
+        bx = pad_l + 30
+        bw_max = max(80, w - bx - 90)
+        rows = [
+            (_t("Current"), [(self.model["cur_total_interest"], QColor("#f97316"))], cur_cost, bt + 26),
+            (_t("Refinanced"), [(self.model["new_total_interest"], QColor("#2ecc71")), (self.model["switch_cost"], QColor("#ec4899"))], new_cost, bt + 56),
+        ]
+        for lbl, parts, tot, ry in rows:
+            p.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
+            p.setPen(QColor("#e2e8f0"))
+            p.drawText(QRectF(8, ry, bx - 16, 20), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, lbl)
+            cx = bx
+            p.setBrush(QBrush(QColor(255, 255, 255, 16))); p.setPen(Qt.PenStyle.NoPen)
+            p.drawRoundedRect(QRectF(bx, ry, bw_max, 20), 4, 4)
+            for val, col in parts:
+                if val <= 0:
+                    continue
+                sw = (val / max_c) * bw_max
+                p.setBrush(QBrush(col))
+                p.drawRoundedRect(QRectF(cx, ry, max(2.0, sw), 20), 4, 4)
+                cx += sw
+            p.setPen(QColor("#f8fafc"))
+            p.drawText(QRectF(bx + bw_max + 8, ry, 76, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, _fmt_inr_compact(tot))
+
+        # Mini legend for switching cost
+        p.setFont(QFont("Segoe UI", 8))
+        p.setBrush(QBrush(QColor("#ec4899"))); p.setPen(Qt.PenStyle.NoPen)
+        p.drawRoundedRect(QRectF(bx, bt + 82, 10, 10), 2, 2)
+        p.setPen(QColor("#94a3b8"))
+        p.drawText(QRectF(bx + 14, bt + 79, 380, 16), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, _t("Pink = Processing + MODT / Legal switching fee"))
+
+
+class ModernLoanBalanceTransferCalculator(ModernCalculatorDialog):
+    """Home Loan Balance Transfer (Refinance) Break-Even Analyzer."""
+
+    def __init__(self, parent=None):
+        super().__init__(_t("Home Loan Balance Transfer Calculator"), parent)
+        self.resize(1080, 720)
+        self.setMinimumSize(940, 620)
+        self._build_ui()
+        self.calculate()
+
+    @staticmethod
+    def _calc_emi(principal, annual_rate_pct, months):
+        if months <= 0:
+            return 0.0
+        r = annual_rate_pct / 1200.0
+        if r <= 0:
+            return principal / months
+        f = (1.0 + r) ** months
+        return principal * r * f / (f - 1.0)
+
+    @classmethod
+    def compute_transfer_model(
+        cls,
+        principal=4000000,
+        remaining_years=15,
+        current_rate_pct=9.15,
+        new_rate_pct=8.35,
+        proc_fee_pct=0.25,
+        legal_modt_fee=20000,
+        keep_old_emi=False,
+    ):
+        p = max(10000.0, float(principal))
+        months = max(12, int(round(remaining_years)) * 12)
+        cur_r = max(0.0, float(current_rate_pct))
+        new_r = max(0.0, float(new_rate_pct))
+        switch_cost = p * max(0.0, float(proc_fee_pct)) / 100.0 + max(0.0, float(legal_modt_fee))
+
+        cur_emi = cls._calc_emi(p, cur_r, months)
+        cur_bal_yearly = [p]
+        bal = p
+        cur_int = 0.0
+        for m in range(1, months + 1):
+            mi = bal * (cur_r / 1200.0)
+            cur_int += mi
+            bal = max(0.0, bal + mi - cur_emi)
+            if m % 12 == 0 or m == months:
+                cur_bal_yearly.append(bal)
+
+        new_emi_base = cls._calc_emi(p, new_r, months)
+        target_emi = cur_emi if (keep_old_emi and cur_emi > new_emi_base) else new_emi_base
+
+        new_bal_yearly = [p]
+        bal = p
+        cb = p
+        new_int = 0.0
+        new_months = 0
+        cum_saved_running = -switch_cost
+        breakeven_month = None
+        for m in range(1, months + 240):
+            if bal <= 0.5:
+                break
+            mi = bal * (new_r / 1200.0)
+            new_int += mi
+            pay = min(bal + mi, target_emi)
+            bal = max(0.0, bal + mi - pay)
+            new_months = m
+            # Track exact monthly current-bank interest for keep_old_emi break-even accuracy
+            if keep_old_emi:
+                c_mi = cb * (cur_r / 1200.0) if m <= months else 0.0
+                if m <= months:
+                    cb = max(0.0, cb + c_mi - cur_emi)
+                cum_saved_running += (c_mi - mi)
+            else:
+                cum_saved_running += (cur_emi - new_emi_base)
+            if breakeven_month is None and cum_saved_running >= 0:
+                breakeven_month = m
+            if m % 12 == 0:
+                new_bal_yearly.append(bal)
+        if len(new_bal_yearly) == 1 or new_bal_yearly[-1] > 0.5:
+            new_bal_yearly.append(0.0)
+
+        # Pad shorter curve for neat plot alignment
+        max_len = max(len(cur_bal_yearly), len(new_bal_yearly))
+        cur_bal_yearly += [0.0] * (max_len - len(cur_bal_yearly))
+        new_bal_yearly += [0.0] * (max_len - len(new_bal_yearly))
+
+        gross_int_saved = cur_int - new_int
+        net_savings = gross_int_saved - switch_cost
+        if not keep_old_emi and cur_emi > new_emi_base:
+            import math as _m
+            breakeven_month = int(_m.ceil(switch_cost / (cur_emi - new_emi_base))) if switch_cost > 0 else 0
+        elif net_savings <= 0:
+            breakeven_month = None
+
+        return {
+            "principal": p,
+            "cur_months": months,
+            "new_months": new_months,
+            "months_saved": max(0, months - new_months),
+            "cur_emi": cur_emi,
+            "new_emi": target_emi,
+            "monthly_emi_drop": cur_emi - target_emi,
+            "switch_cost": switch_cost,
+            "cur_total_interest": cur_int,
+            "new_total_interest": new_int,
+            "gross_int_saved": gross_int_saved,
+            "net_savings": net_savings,
+            "breakeven_month": breakeven_month,
+            "cur_bal_yearly": cur_bal_yearly,
+            "new_bal_yearly": new_bal_yearly,
+        }
+
+    def _make_kpi(self, title, val, sub, color):
+        card = QFrame()
+        card.setStyleSheet(f"QFrame {{ background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-top: 2px solid {color}; border-radius: 10px; padding: 8px; }}")
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(6, 4, 6, 4)
+        lay.setSpacing(2)
+        t = QLabel(_t(title)); t.setStyleSheet("color: #94a3b8; font-size: 10px; font-weight: 700; border: none; background: transparent;")
+        v = QLabel(val); v.setStyleSheet(f"color: {color}; font-size: 16px; font-weight: 800; border: none; background: transparent;")
+        s = QLabel(sub); s.setStyleSheet("color: #cbd5e1; font-size: 10px; border: none; background: transparent;")
+        lay.addWidget(t); lay.addWidget(v); lay.addWidget(s)
+        return card, v, s
+
+    def _build_ui(self):
+        left = QWidget()
+        ll = QVBoxLayout(left)
+        ll.setContentsMargins(4, 2, 12, 8)
+        ll.setSpacing(12)
+
+        self.principal = ModernInputGroup("Outstanding Principal", 100000, 30000000, 4000000, " ₹", 100000)
+        self.tenure = ModernInputGroup("Remaining Tenure", 1, 30, 15, " Yr", 1)
+        self.cur_rate = ModernInputGroup("Current Interest Rate", 6.0, 16.0, 9.15, "%", 0.05)
+        self.new_rate = ModernInputGroup("New Bank Rate", 6.0, 15.0, 8.35, "%", 0.05)
+        self.proc_fee = ModernInputGroup("New Processing Fee", 0.0, 2.0, 0.25, "%", 0.05)
+        self.legal_fee = ModernInputGroup("MODT / Legal / Valuation", 0, 150000, 20000, " ₹", 2500)
+        self.keep_emi_chk = QCheckBox(_t("Keep old EMI (finish loan faster)"))
+        self.keep_emi_chk.setStyleSheet("color: #cbd5e1; font-size: 12px; background: transparent; border: none;")
+
+        for w in (self.principal, self.tenure, self.cur_rate, self.new_rate, self.proc_fee, self.legal_fee, self.keep_emi_chk):
+            ll.addWidget(w)
+        ll.addStretch()
+
+        right = QWidget()
+        rl = QVBoxLayout(right)
+        rl.setContentsMargins(10, 2, 4, 2)
+        rl.setSpacing(10)
+
+        self.verdict_card = QFrame()
+        self.verdict_card.setStyleSheet("QFrame { background: rgba(46,204,113,0.12); border: 1px solid rgba(46,204,113,0.35); border-radius: 12px; padding: 10px 14px; }")
+        vl = QVBoxLayout(self.verdict_card); vl.setContentsMargins(6, 4, 6, 4)
+        self.res_verdict = QLabel("")
+        self.res_verdict.setStyleSheet("font-size: 20px; font-weight: 800; color: #2ecc71; border: none; background: transparent;")
+        self.res_sub = QLabel("")
+        self.res_sub.setStyleSheet("font-size: 12px; color: #cbd5e1; border: none; background: transparent;")
+        vl.addWidget(self.res_verdict); vl.addWidget(self.res_sub)
+        rl.addWidget(self.verdict_card)
+
+        kr = QHBoxLayout(); kr.setSpacing(10)
+        c1, self.k_be_v, self.k_be_s = self._make_kpi("BREAK-EVEN TIME", "-", "", "#38bdf8")
+        c2, self.k_emi_v, self.k_emi_s = self._make_kpi("EMI COMPARISON", "-", "", "#f59e0b")
+        c3, self.k_fee_v, self.k_fee_s = self._make_kpi("TOTAL SWITCHING COST", "-", "", "#ec4899")
+        for c in (c1, c2, c3):
+            kr.addWidget(c, 1)
+        rl.addLayout(kr)
+
+        self.chart_w = _BalanceTransferChartWidget()
+        rl.addWidget(self.chart_w, 1)
+
+        self.content_layout.addWidget(left, 4)
+        self.content_layout.addWidget(right, 6)
+
+        self.keep_emi_chk.toggled.connect(self.calculate)
+        for g in (self.principal, self.tenure, self.cur_rate, self.new_rate, self.proc_fee, self.legal_fee):
+            g.valueChanged.connect(self.calculate)
+
+    def calculate(self):
+        keep = self.keep_emi_chk.isChecked()
+        m = self.compute_transfer_model(
+            self.principal.value(), self.tenure.value(), self.cur_rate.value(),
+            self.new_rate.value(), self.proc_fee.value(), self.legal_fee.value(), keep
+        )
+        net = m["net_savings"]
+        if net > 0:
+            self.res_verdict.setText(f"✅ {_t('Switch & Save')} {_fmt_inr_indian(net)} ({_t('net')})")
+            self.res_verdict.setStyleSheet("font-size: 20px; font-weight: 800; color: #2ecc71; border: none; background: transparent;")
+            self.verdict_card.setStyleSheet("QFrame { background: rgba(46,204,113,0.12); border: 1px solid rgba(46,204,113,0.35); border-radius: 12px; padding: 10px 14px; }")
+        else:
+            self.res_verdict.setText(f"⚠️ {_t('Stay with Current Bank')} ({_fmt_inr_indian(abs(net))} {_t('loss')})")
+            self.res_verdict.setStyleSheet("font-size: 19px; font-weight: 800; color: #f97316; border: none; background: transparent;")
+            self.verdict_card.setStyleSheet("QFrame { background: rgba(249,115,22,0.12); border: 1px solid rgba(249,115,22,0.35); border-radius: 12px; padding: 10px 14px; }")
+
+        rate_diff = self.cur_rate.value() - self.new_rate.value()
+        extra = f" • {_t('Tenure cut by')} {m['months_saved']} {_t('mo')}" if (keep and m["months_saved"] > 0) else ""
+        self.res_sub.setText(f"{_t('Rate drop:')} {rate_diff:+.2f}%  •  {_t('Gross interest saved:')} {_fmt_inr_indian(m['gross_int_saved'])}{extra}")
+
+        be = m["breakeven_month"]
+        if be is None or net <= 0:
+            self.k_be_v.setText(_t("Never"))
+            self.k_be_s.setText(_t("Fees exceed interest savings"))
+        elif be == 0:
+            self.k_be_v.setText(_t("Day 1"))
+            self.k_be_s.setText(_t("Zero switching fee"))
+        else:
+            self.k_be_v.setText(f"{be} {_t('Months')}")
+            self.k_be_s.setText(f"≈ {be / 12.0:.1f} {_t('years to recover fee')}")
+
+        if keep:
+            self.k_emi_v.setText(_fmt_inr_compact(m["cur_emi"]))
+            self.k_emi_s.setText(f"{_t('Saves')} {m['months_saved']} {_t('EMIs')}")
+        else:
+            self.k_emi_v.setText(f"{_fmt_inr_compact(m['monthly_emi_drop'])}/mo")
+            self.k_emi_s.setText(f"{_fmt_inr_compact(m['cur_emi'])} → {_fmt_inr_compact(m['new_emi'])}")
+
+        self.k_fee_v.setText(_fmt_inr_indian(m["switch_cost"]))
+        self.k_fee_s.setText(f"{_t('Proc fee')} {self.proc_fee.value():.2f}% + {_t('legal/MODT')}")
+        self.chart_w.set_model(m)
+
+
+# ==================== 3. EDUCATION LOAN + SECTION 80E ANALYZER ====================
+
+class _EducationLoanChartWidget(QWidget):
+    """Year-by-year repayment schedule highlighting the 8-year Section 80E tax-benefit window."""
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.model = None
+        self.setMinimumSize(460, 295)
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def set_model(self, model):
+        self.model = model
+        self.update()
+
+    def paintEvent(self, event):
+        if not self.model:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.width(), self.height()
+        p.setBrush(QBrush(QColor(255, 255, 255, 10)))
+        p.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        p.drawRoundedRect(QRectF(1, 1, w - 2, h - 2), 12, 12)
+
+        p.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
+        p.setPen(QColor("#e2e8f0"))
+        p.drawText(QRectF(16, 10, w - 270, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, _t("Repayment & Sec 80E Tax Savings"))
+
+        lx = w - 278
+        p.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
+        for label, col in (("Principal", QColor("#6366f1")), ("Net Int.", QColor("#f97316")), ("80E Saved", QColor("#2ecc71"))):
+            p.setBrush(QBrush(col)); p.setPen(Qt.PenStyle.NoPen)
+            p.drawRoundedRect(QRectF(lx, 15, 10, 10), 2, 2)
+            p.setPen(QColor("#cbd5e1"))
+            p.drawText(QRectF(lx + 14, 10, 72, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, _t(label))
+            lx += 88
+
+        sched = self.model["yearly"]
+        if not sched:
+            return
+        pad_l, pad_r, pad_t, pad_b = 62, 20, 44, 38
+        plot_w = max(80, w - pad_l - pad_r)
+        plot_h = max(80, h - pad_t - pad_b)
+        max_val = max(max(y["principal"] + y["interest"] for y in sched), 1.0) * 1.12
+
+        p.setFont(QFont("Segoe UI", 8))
+        for i in range(5):
+            gv = max_val * (i / 4.0)
+            gy = pad_t + (1.0 - i / 4.0) * plot_h
+            p.setPen(QPen(QColor(255, 255, 255, 20), 1, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(pad_l, gy), QPointF(w - pad_r, gy))
+            p.setPen(QColor("#94a3b8"))
+            p.drawText(QRectF(4, gy - 9, pad_l - 10, 18), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, _fmt_inr_compact(gv))
+
+        slot = plot_w / len(sched)
+        bw = max(10.0, min(42.0, slot * 0.65))
+        for idx, y in enumerate(sched):
+            cx = pad_l + slot * (idx + 0.5)
+            bx = cx - bw / 2.0
+            ph = (y["principal"] / max_val) * plot_h
+            net_i = max(0.0, y["interest"] - y["tax_saved"])
+            ih = (net_i / max_val) * plot_h
+            th = (y["tax_saved"] / max_val) * plot_h
+            base_y = pad_t + plot_h
+
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QBrush(QColor("#6366f1")))
+            p.drawRoundedRect(QRectF(bx, base_y - ph, bw, ph), 2, 2)
+            p.setBrush(QBrush(QColor("#f97316")))
+            p.drawRoundedRect(QRectF(bx, base_y - ph - ih, bw, ih), 2, 2)
+            if th > 0.5:
+                p.setBrush(QBrush(QColor("#2ecc71")))
+                p.drawRoundedRect(QRectF(bx, base_y - ph - ih - th, bw, th), 2, 2)
+
+            p.setPen(QColor("#2ecc71" if y["year"] <= 8 else "#94a3b8"))
+            p.drawText(QRectF(cx - 18, base_y + 6, 36, 16), Qt.AlignmentFlag.AlignCenter, f"Y{y['year']}")
+
+
+class ModernEducationLoan80ECalculator(ModernCalculatorDialog):
+    """Education Loan Moratorium, EMI & Section 80E (8-Year Uncapped Tax Deduction) Analyzer."""
+
+    def __init__(self, parent=None):
+        super().__init__(_t("Education Loan + Section 80E Analyzer"), parent)
+        self.resize(1080, 720)
+        self.setMinimumSize(940, 620)
+        self._build_ui()
+        self.calculate()
+
+    @classmethod
+    def compute_education_loan_model(
+        cls,
+        principal=1500000,
+        rate_pct=9.5,
+        moratorium_years=2.0,
+        repayment_years=8,
+        tax_slab_pct=30.0,
+        pay_during_moratorium=True,
+    ):
+        p = max(10000.0, float(principal))
+        r = max(0.0, float(rate_pct)) / 100.0
+        morat_yrs = max(0.0, float(moratorium_years))
+        rep_yrs = max(1, int(round(repayment_years)))
+        eff_tax = (max(0.0, float(tax_slab_pct)) / 100.0) * 1.04  # includes 4% cess
+
+        # Indian education loans accrue SIMPLE interest during moratorium
+        morat_interest = p * r * morat_yrs
+
+        def amortize(start_principal):
+            months = rep_yrs * 12
+            mr = r / 12.0
+            emi = (start_principal / months) if mr <= 0 else start_principal * mr * ((1 + mr) ** months) / (((1 + mr) ** months) - 1)
+            bal = start_principal
+            yearly = []
+            tot_int = 0.0
+            tot_tax_saved = 0.0
+            for yr in range(1, rep_yrs + 1):
+                yp, yi = 0.0, 0.0
+                for _ in range(12):
+                    mi = bal * mr
+                    mp = min(bal, emi - mi)
+                    bal = max(0.0, bal - mp)
+                    yi += mi
+                    yp += mp
+                tax_saved = yi * eff_tax if yr <= 8 else 0.0
+                tot_int += yi
+                tot_tax_saved += tax_saved
+                yearly.append({"year": yr, "principal": yp, "interest": yi, "tax_saved": tax_saved})
+            return emi, tot_int, tot_tax_saved, yearly
+
+        emi_paid, rep_int_paid, tax_saved_paid, yr_paid = amortize(p)
+        emi_cap, rep_int_cap, tax_saved_cap, yr_cap = amortize(p + morat_interest)
+
+        net_paid_mode = (morat_interest + rep_int_paid) - tax_saved_paid
+        net_cap_mode = (morat_interest + rep_int_cap) - tax_saved_cap
+        morat_savings = max(0.0, net_cap_mode - net_paid_mode)
+
+        if pay_during_moratorium:
+            active_emi, active_rep_int, active_tax_saved, active_yearly = emi_paid, rep_int_paid, tax_saved_paid, yr_paid
+        else:
+            active_emi, active_rep_int, active_tax_saved, active_yearly = emi_cap, rep_int_cap, tax_saved_cap, yr_cap
+
+        total_interest = morat_interest + active_rep_int
+        net_interest = max(0.0, total_interest - active_tax_saved)
+        eff_rate_pct = float(rate_pct) * (1.0 - eff_tax) if rep_yrs <= 8 else float(rate_pct) * (net_interest / max(1.0, total_interest))
+
+        return {
+            "principal": p,
+            "morat_interest": morat_interest,
+            "monthly_morat_interest": (morat_interest / (morat_yrs * 12.0)) if morat_yrs > 0 else 0.0,
+            "emi": active_emi,
+            "total_interest": total_interest,
+            "tax_saved_80e": active_tax_saved,
+            "net_interest": net_interest,
+            "eff_rate_pct": eff_rate_pct,
+            "morat_savings": morat_savings,
+            "yearly": active_yearly,
+        }
+
+    def _make_kpi(self, title, val, sub, color):
+        card = QFrame()
+        card.setStyleSheet(f"QFrame {{ background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-top: 2px solid {color}; border-radius: 10px; padding: 8px; }}")
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(6, 4, 6, 4); lay.setSpacing(2)
+        t = QLabel(_t(title)); t.setStyleSheet("color: #94a3b8; font-size: 10px; font-weight: 700; border: none; background: transparent;")
+        v = QLabel(val); v.setStyleSheet(f"color: {color}; font-size: 16px; font-weight: 800; border: none; background: transparent;")
+        s = QLabel(sub); s.setStyleSheet("color: #cbd5e1; font-size: 10px; border: none; background: transparent;")
+        lay.addWidget(t); lay.addWidget(v); lay.addWidget(s)
+        return card, v, s
+
+    def _build_ui(self):
+        left = QWidget()
+        ll = QVBoxLayout(left); ll.setContentsMargins(4, 2, 12, 8); ll.setSpacing(12)
+
+        self.principal = ModernInputGroup("Loan Principal", 100000, 15000000, 1500000, " ₹", 50000)
+        self.rate = ModernInputGroup("Interest Rate", 6.0, 16.0, 9.5, "%", 0.1)
+        self.morat = ModernInputGroup("Moratorium (Study + Grace)", 0.0, 5.0, 2.0, " Yr", 0.5)
+        self.tenure = ModernInputGroup("Repayment Tenure", 1, 15, 8, " Yr", 1)
+
+        lbl_tax = QLabel(_t("Old-Regime Tax Slab (Sec 80E has no upper cap!)"))
+        lbl_tax.setStyleSheet("color: #aaa; font-size: 12px; background: transparent; border: none;")
+        self.tax_combo = QComboBox()
+        self.tax_combo.addItems(["30%", "20%", "10%", "0% (New Regime / No 80E)"])
+        self.tax_combo.setStyleSheet("QComboBox { background: #1e293b; color: white; border: 1px solid #334155; border-radius: 6px; padding: 5px 10px; font-weight: bold; } QComboBox QAbstractItemView { background: #1e293b; color: white; }")
+
+        self.pay_morat_chk = QCheckBox(_t("Pay simple interest during moratorium (avoids compounding)"))
+        self.pay_morat_chk.setChecked(True)
+        self.pay_morat_chk.setStyleSheet("color: #cbd5e1; font-size: 12px; background: transparent; border: none;")
+
+        for w in (self.principal, self.rate, self.morat, self.tenure, lbl_tax, self.tax_combo, self.pay_morat_chk):
+            ll.addWidget(w)
+        ll.addStretch()
+
+        right = QWidget()
+        rl = QVBoxLayout(right); rl.setContentsMargins(10, 2, 4, 2); rl.setSpacing(10)
+
+        hero = QFrame()
+        hero.setStyleSheet("QFrame { background: rgba(46,204,113,0.12); border: 1px solid rgba(46,204,113,0.35); border-radius: 12px; padding: 10px 14px; }")
+        hl = QVBoxLayout(hero); hl.setContentsMargins(6, 4, 6, 4)
+        self.res_emi = QLabel("")
+        self.res_emi.setStyleSheet("font-size: 21px; font-weight: 800; color: #2ecc71; border: none; background: transparent;")
+        self.res_sub = QLabel("")
+        self.res_sub.setStyleSheet("font-size: 12px; color: #cbd5e1; border: none; background: transparent;")
+        hl.addWidget(self.res_emi); hl.addWidget(self.res_sub)
+        rl.addWidget(hero)
+
+        kr = QHBoxLayout(); kr.setSpacing(10)
+        c1, self.k_80e_v, self.k_80e_s = self._make_kpi("SEC 80E TAX SAVED", "-", "", "#2ecc71")
+        c2, self.k_eff_v, self.k_eff_s = self._make_kpi("EFFECTIVE INTEREST RATE", "-", "", "#38bdf8")
+        c3, self.k_mor_v, self.k_mor_s = self._make_kpi("MORATORIUM INTEREST", "-", "", "#f59e0b")
+        for c in (c1, c2, c3):
+            kr.addWidget(c, 1)
+        rl.addLayout(kr)
+
+        self.chart_w = _EducationLoanChartWidget()
+        rl.addWidget(self.chart_w, 1)
+
+        note = QLabel(_t("Sec 80E covers 100% of interest (incl. 4% cess) for up to 8 consecutive years once repayment starts (Old Regime only). Green X-axis labels indicate eligible years."))
+        note.setStyleSheet("color: #64748b; font-size: 10px; background: transparent; border: none;")
+        note.setWordWrap(True)
+        rl.addWidget(note)
+
+        self.content_layout.addWidget(left, 4)
+        self.content_layout.addWidget(right, 6)
+
+        self.tax_combo.currentTextChanged.connect(self.calculate)
+        self.pay_morat_chk.toggled.connect(self.calculate)
+        for g in (self.principal, self.rate, self.morat, self.tenure):
+            g.valueChanged.connect(self.calculate)
+
+    def calculate(self):
+        t_txt = self.tax_combo.currentText().split("%")[0].strip()
+        tax_pct = float(t_txt) if t_txt.replace(".", "").isdigit() else 0.0
+        pay_mor = self.pay_morat_chk.isChecked()
+        m = self.compute_education_loan_model(
+            self.principal.value(), self.rate.value(), self.morat.value(),
+            self.tenure.value(), tax_pct, pay_mor
+        )
+        self.res_emi.setText(f"{_t('Repayment EMI:')} {_fmt_inr_indian(m['emi'])} / {_t('mo')}")
+        tip = f"{_t('Paying during moratorium saves')} {_fmt_inr_indian(m['morat_savings'])}" if (m["morat_interest"] > 0) else _t("No moratorium period selected")
+        self.res_sub.setText(f"{_t('Net interest after 80E:')} {_fmt_inr_indian(m['net_interest'])}  •  {tip}")
+
+        self.k_80e_v.setText(_fmt_inr_indian(m["tax_saved_80e"]))
+        self.k_80e_s.setText(f"{_t('Total interest:')} {_fmt_inr_compact(m['total_interest'])}")
+        self.k_eff_v.setText(f"{m['eff_rate_pct']:.2f}% p.a.")
+        self.k_eff_s.setText(f"{_t('Down from')} {self.rate.value():.2f}%")
+        self.k_mor_v.setText(_fmt_inr_indian(m["morat_interest"]))
+        self.k_mor_s.setText(f"{_fmt_inr_indian(m['monthly_morat_interest'])}/mo {_t('simple int.')}" if self.morat.value() > 0 else _t("N/A"))
+        self.chart_w.set_model(m)
+
+
+# ==================== 4. HOME CONSTRUCTION ESTIMATOR ====================
+
+class _ConstructionChartWidget(QWidget):
+    """Ranked horizontal cost-breakdown bars for Indian residential home construction."""
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.model = None
+        self.setMinimumSize(460, 320)
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def set_model(self, model):
+        self.model = model
+        self.update()
+
+    def paintEvent(self, event):
+        if not self.model:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.width(), self.height()
+        p.setBrush(QBrush(QColor(255, 255, 255, 10)))
+        p.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        p.drawRoundedRect(QRectF(1, 1, w - 2, h - 2), 12, 12)
+
+        p.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
+        p.setPen(QColor("#e2e8f0"))
+        p.drawText(QRectF(16, 10, w - 32, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, _t("Itemized Construction Budget Breakdown"))
+
+        items = self.model["breakdown"]
+        if not items:
+            return
+        total = max(self.model["grand_total"], 1.0)
+        max_item = max(v for _, v, _ in items) or 1.0
+
+        top_y = 40
+        row_h = max(22, min(36, int((h - top_y - 16) / max(1, len(items)))))
+        lbl_w = 152
+        val_w = 112
+        bar_x = lbl_w + 14
+        bar_max_w = max(80, w - bar_x - val_w - 16)
+
+        for idx, (name, amount, col_hex) in enumerate(items):
+            ry = top_y + idx * row_h
+            bh = max(12, row_h - 9)
+            p.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
+            p.setPen(QColor("#cbd5e1"))
+            p.drawText(QRectF(12, ry, lbl_w, bh), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, _t(name))
+
+            p.setBrush(QBrush(QColor(255, 255, 255, 16)))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.drawRoundedRect(QRectF(bar_x, ry, bar_max_w, bh), 4, 4)
+
+            if amount > 0:
+                bw = max(4.0, (amount / max_item) * bar_max_w)
+                p.setBrush(QBrush(QColor(col_hex)))
+                p.drawRoundedRect(QRectF(bar_x, ry, bw, bh), 4, 4)
+
+            pct = (amount / total) * 100.0
+            p.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
+            p.setPen(QColor("#f8fafc"))
+            p.drawText(QRectF(bar_x + bar_max_w + 8, ry, val_w, bh), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, f"{_fmt_inr_compact(amount)}  ({pct:.1f}%)")
+
+
+class ModernHomeConstructionCalculator(ModernCalculatorDialog):
+    """Per Sq.Ft. Residential Construction & Material Estimator (India)."""
+
+    _QUALITY_RATES = {
+        "Economy / Standard (₹1,750/sqft)": 1750,
+        "Classic / Medium (₹2,200/sqft)": 2200,
+        "Premium / Luxury (₹2,950/sqft)": 2950,
+    }
+
+    def __init__(self, parent=None):
+        super().__init__(_t("Home Construction Cost Estimator"), parent)
+        self.resize(1100, 740)
+        self.setMinimumSize(950, 640)
+        self._build_ui()
+        self.calculate()
+
+    @classmethod
+    def compute_construction_model(
+        cls,
+        area_sqft=1800,
+        floors=2,
+        base_rate_sqft=2200,
+        interiors_rate_sqft=400,
+        external_works=350000,
+        approvals_pct=5.0,
+        contingency_pct=10.0,
+    ):
+        area = max(100.0, float(area_sqft))
+        fl = max(1, int(round(floors)))
+        # Multi-storey structural factor (foundation/staircase/waterproofing efficiency vs elevation)
+        floor_factor = 1.0 + max(0, fl - 1) * 0.03
+        core_cost = area * max(500.0, float(base_rate_sqft)) * floor_factor
+        interiors_cost = area * max(0.0, float(interiors_rate_sqft))
+        external_cost = max(0.0, float(external_works))
+
+        approvals_cost = (core_cost + interiors_cost) * max(0.0, float(approvals_pct)) / 100.0
+        subtotal = core_cost + interiors_cost + external_cost + approvals_cost
+        contingency_cost = subtotal * max(0.0, float(contingency_pct)) / 100.0
+        grand_total = subtotal + contingency_cost
+
+        breakdown = [
+            ("Civil Structure", core_cost * 0.30, "#6366f1"),
+            ("Finishing & Flooring", core_cost * 0.16, "#38bdf8"),
+            ("Steel (TMT Bars)", core_cost * 0.15, "#f97316"),
+            ("Cement & Sand", core_cost * 0.13, "#f59e0b"),
+            ("Electrical & Plumbing", core_cost * 0.13, "#06b6d4"),
+            ("Doors & Windows", core_cost * 0.08, "#a855f7"),
+            ("Misc. & Overheads", core_cost * 0.05, "#64748b"),
+            ("Interiors & Kitchen", interiors_cost, "#ec4899"),
+            ("Compound / Sump", external_cost, "#14b8a6"),
+            ("Approvals & Architect", approvals_cost, "#eab308"),
+            ("Contingency Buffer", contingency_cost, "#2ecc71"),
+        ]
+
+        # Standard Indian thumb-rule material quantities
+        cement_bags = int(round(area * 0.42))
+        steel_kg = int(round(area * 3.8 * floor_factor))
+        sand_cft = int(round(area * 1.8))
+        bricks_count = int(round(area * 8.0))
+
+        return {
+            "area": area,
+            "core_cost": core_cost,
+            "interiors_cost": interiors_cost,
+            "external_cost": external_cost,
+            "approvals_cost": approvals_cost,
+            "contingency_cost": contingency_cost,
+            "grand_total": grand_total,
+            "cost_per_sqft": grand_total / area,
+            "breakdown": breakdown,
+            "cement_bags": cement_bags,
+            "steel_tons": steel_kg / 1000.0,
+            "sand_cft": sand_cft,
+            "bricks_count": bricks_count,
+        }
+
+    def _build_ui(self):
+        left = QWidget()
+        ll = QVBoxLayout(left); ll.setContentsMargins(4, 2, 12, 8); ll.setSpacing(11)
+
+        lbl_q = QLabel(_t("Build Quality Preset"))
+        lbl_q.setStyleSheet("color: #e2e8f0; font-size: 12px; font-weight: bold; border: none; background: transparent;")
+        self.quality_combo = QComboBox()
+        self.quality_combo.addItems(list(self._QUALITY_RATES.keys()))
+        self.quality_combo.setCurrentIndex(1)
+        self.quality_combo.setStyleSheet("QComboBox { background: #1e293b; color: white; border: 1px solid #334155; border-radius: 6px; padding: 6px 10px; font-weight: bold; } QComboBox QAbstractItemView { background: #1e293b; color: white; }")
+        ll.addWidget(lbl_q); ll.addWidget(self.quality_combo)
+
+        self.area = ModernInputGroup("Total Built-Up Area", 300, 10000, 1800, " sq.ft", 50)
+        self.floors = ModernInputGroup("Number of Floors", 1, 4, 2, " Flr", 1)
+        self.base_rate = ModernInputGroup("Base Construction Rate", 1200, 5000, 2200, " ₹/sqft", 50)
+        self.interiors = ModernInputGroup("Interiors & Modular Kitchen", 0, 1500, 400, " ₹/sqft", 50)
+        self.external = ModernInputGroup("Compound / Gate / Sump", 0, 1500000, 350000, " ₹", 25000)
+        self.approvals = ModernInputGroup("Architect & Govt Approvals", 0, 12, 5, "%", 0.5)
+        self.contingency = ModernInputGroup("Contingency Buffer", 0, 20, 10, "%", 1)
+
+        for w in (self.area, self.floors, self.base_rate, self.interiors, self.external, self.approvals, self.contingency):
+            ll.addWidget(w)
+        ll.addStretch()
+
+        right = QWidget()
+        rl = QVBoxLayout(right); rl.setContentsMargins(10, 2, 4, 2); rl.setSpacing(10)
+
+        hero = QFrame()
+        hero.setStyleSheet("QFrame { background: rgba(99,102,241,0.14); border: 1px solid rgba(99,102,241,0.40); border-radius: 12px; padding: 10px 14px; }")
+        hl = QVBoxLayout(hero); hl.setContentsMargins(6, 4, 6, 4)
+        self.res_total = QLabel("")
+        self.res_total.setStyleSheet("font-size: 22px; font-weight: 800; color: #a5b4fc; border: none; background: transparent;")
+        self.res_sub = QLabel("")
+        self.res_sub.setStyleSheet("font-size: 12px; color: #cbd5e1; border: none; background: transparent;")
+        hl.addWidget(self.res_total); hl.addWidget(self.res_sub)
+        rl.addWidget(hero)
+
+        self.chart_w = _ConstructionChartWidget()
+        rl.addWidget(self.chart_w, 1)
+
+        self.mat_strip = QLabel("")
+        self.mat_strip.setStyleSheet("color: #cbd5e1; font-size: 11px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 9px 12px;")
+        self.mat_strip.setWordWrap(True)
+        rl.addWidget(self.mat_strip)
+
+        self.content_layout.addWidget(left, 4)
+        self.content_layout.addWidget(right, 6)
+
+        self.quality_combo.currentTextChanged.connect(self._on_quality_changed)
+        for g in (self.area, self.floors, self.base_rate, self.interiors, self.external, self.approvals, self.contingency):
+            g.valueChanged.connect(self.calculate)
+
+    def _on_quality_changed(self, txt):
+        rate = self._QUALITY_RATES.get(txt, 2200)
+        self.base_rate.blockSignals(True)
+        self.base_rate.set_value(rate)
+        self.base_rate.blockSignals(False)
+        self.calculate()
+
+    def calculate(self):
+        m = self.compute_construction_model(
+            self.area.value(), self.floors.value(), self.base_rate.value(),
+            self.interiors.value(), self.external.value(), self.approvals.value(), self.contingency.value()
+        )
+        self.res_total.setText(f"{_t('Estimated Total:')} {_fmt_inr_indian(m['grand_total'])}")
+        self.res_sub.setText(f"{_t('All-in cost:')} {_fmt_inr_indian(m['cost_per_sqft'])} / sq.ft  •  {_t('Core civil:')} {_fmt_inr_indian(m['core_cost'])}")
+        self.mat_strip.setText(
+            f"🧱 {_t('Approx. Material Quantities (thumb rule):')}  "
+            f"Cement: ~{m['cement_bags']:,} {_t('bags')}  |  "
+            f"Steel: ~{m['steel_tons']:.1f} {_t('tonnes')}  |  "
+            f"Sand: ~{m['sand_cft']:,} cft  |  "
+            f"Bricks: ~{m['bricks_count']:,}"
+        )
+        self.chart_w.set_model(m)
+
+
 class ToolsCalculatorsWidget(QWidget):
+    _CATEGORIES = [
+        "All",
+        "Loans & Debt",
+        "Investments",
+        "Govt & Tax",
+        "Banking",
+        "Property & Energy",
+        "Everyday",
+    ]
+
     def __init__(self, db, main_window):
         super().__init__()
         self.db = db
         self.main_window = main_window
+        self._active_category = "All"
+        self._tool_entries = []
+        self._cat_buttons = {}
         self._setup_ui()
 
     def _setup_ui(self):
-        # Main layout with ScrollArea for responsiveness
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
         scroll = QScrollArea()
@@ -130997,85 +132105,235 @@ class ToolsCalculatorsWidget(QWidget):
         content_widget.setStyleSheet("background: transparent;")
         layout = QVBoxLayout(content_widget)
         layout.setContentsMargins(20, 20, 20, 20)
-        
-        # Header
+        layout.setSpacing(12)
+
+        # Header + count pill + live search bar
         header_layout = QHBoxLayout()
+        header_layout.setSpacing(12)
         title = DiamondTextLabel("Financial Tools Suite", font_size=28, bold=True)
         header_layout.addWidget(title)
+        self.count_label = QLabel("")
+        self.count_label.setStyleSheet("""
+            QLabel {
+                color: #38bdf8;
+                background: rgba(56, 189, 248, 0.12);
+                border: 1px solid rgba(56, 189, 248, 0.30);
+                border-radius: 12px;
+                padding: 4px 10px;
+                font-size: 11px;
+                font-weight: 700;
+            }
+        """)
+        header_layout.addWidget(self.count_label)
         header_layout.addStretch()
+
+        self.search_input = QLineEdit()
+        self.search_input.setPlaceholderText(_t("🔍 Search calculators..."))
+        self.search_input.setClearButtonEnabled(True)
+        self.search_input.setMinimumWidth(300)
+        self.search_input.setMaximumWidth(380)
+        self.search_input.setStyleSheet("""
+            QLineEdit {
+                background: rgba(255, 255, 255, 0.07);
+                color: white;
+                border: 1px solid rgba(255, 255, 255, 0.16);
+                border-radius: 18px;
+                padding: 7px 14px;
+                font-size: 13px;
+            }
+            QLineEdit:focus {
+                border: 1px solid #38bdf8;
+                background: rgba(255, 255, 255, 0.11);
+            }
+        """)
+        self.search_input.textChanged.connect(self._apply_filters)
+        header_layout.addWidget(self.search_input)
         layout.addLayout(header_layout)
-        layout.addSpacing(20)
-        
-        # Grid for Tools
-        grid = QGridLayout()
-        grid.setSpacing(15)
-        
+
+        # Category filter chip bar
+        chip_scroll = QScrollArea()
+        chip_scroll.setWidgetResizable(True)
+        chip_scroll.setFixedHeight(44)
+        chip_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        chip_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        chip_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        chip_scroll.setStyleSheet("background: transparent;")
+        chip_holder = QWidget()
+        chip_holder.setStyleSheet("background: transparent;")
+        chip_layout = QHBoxLayout(chip_holder)
+        chip_layout.setContentsMargins(0, 2, 0, 2)
+        chip_layout.setSpacing(8)
+
+        for cat in self._CATEGORIES:
+            btn = QPushButton(_t(cat).replace("&", "&&"))
+            btn.setCheckable(True)
+            btn.setChecked(cat == "All")
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda checked=False, c=cat: self._select_category(c))
+            self._cat_buttons[cat] = btn
+            chip_layout.addWidget(btn)
+        chip_layout.addStretch()
+        chip_scroll.setWidget(chip_holder)
+        layout.addWidget(chip_scroll)
+        self._update_chip_styles()
+
+        # Tool definitions: (name, desc, icon, func, category)
         tools = [
-            ("EMI Calculator", "Loan Repayments", "🧮", self._open_emi),
-            ("SIP Calculator", "Wealth Creation", "📈", self._open_sip),
-            ("Step-Up SIP", "Advanced Wealth", "🚀", self._open_step_up_sip),
-            ("PPF Calculator", "Tax Saving", "🇮🇳", self._open_ppf),
-            ("NPS Calculator", "Retirement Corpus", "🏛️", self._open_nps),
-            ("SWP Calculator", "Monthly Withdrawals", "💸", self._open_swp),
-            ("EPF Calculator", "Employee PF", "🏢", self._open_epf),
-            ("Gratuity Calculator", "End of Service", "🎁", self._open_gratuity),
-            ("CAGR Calculator", "Growth Rate", "📈", self._open_cagr),
-            ("Buy vs Rent", "Real Estate Check", "🏠", self._open_buy_vs_rent),
-            ("Loan Prepayment", "Debt Free Faster", "🛡️", self._open_loan_prepayment),
-            ("Emergency Fund", "Safety Net", "🆘", self._open_emergency_fund),
-            ("Life Insurance", "Family Security", "👨‍👩‍👧", self._open_life_insurance),
-            ("Currency Converter", "Live Rates", "💱", self._open_currency),
-            ("Inflation Calculator", "Future Value", "💸", self._open_inflation),
-            ("Retirement Planner", "Golden Years", "🏖️", self._open_retirement),
-            ("Tax Estimator", "Liability Check", "🧾", self._open_tax),
-            ("Compound Interest", "Power of Compounding", "🔄", self._open_compound),
-            ("Goal Planner", "Achieve Dreams", "🎯", self._open_goal_planner),
-            ("ROI Calculator", "Profit Analysis", "📊", self._open_roi),
-            ("FD Calculator", "Fixed Deposit", "🏦", self._open_fd),
-            ("RD Calculator", "Recurring Deposit", "📅", self._open_rd),
-            ("GST Calculator", "Tax Calculation", "🏷️", self._open_gst),
-            ("BMI Calculator", "Health Check", "⚖️", self._open_bmi),
-            ("Discount Calculator", "Sale Savings", "🏷️", self._open_discount),
-            ("Tip Calculator", "Bill Split", "💁", self._open_tip),
-            ("Fuel Cost", "Travel Expense", "⛽", self._open_fuel),
-            ("Margin Calculator", "Gross Profit", "📈", self._open_margin),
-            ("Salary Calculator", "Pay Check", "💰", self._open_salary),
-            ("Lumpsum Calculator", "Wealth Gained", "🏦", self._open_lumpsum),
-            ("Rule of 72", "Years to Double", "⏱️", self._open_rule72),
-            ("Crypto Profit", "Trade ROI", "₿", self._open_crypto),
-            ("Electricity Cost", "Power Bill", "⚡", self._open_electricity),
-            ("Calculator", "Scientific & Basic", "🔢", self._open_calculator),
-            ("Credit Card Payoff", "Min vs Full Payoff", "💳", self._open_credit_card_payoff),
-            ("Loan Consolidator", "Top-up & Debt Clear", "🔄", self._open_loan_consolidator),
-            ("XIRR Calculator", "Actual Return %", "📊", self._open_xirr),
-            ("Rental Yield & NOI", "Property Cash Flow", "🏠", self._open_rental_yield),
-            ("Stamp Duty & Fees", "Property Closing Cost", "📜", self._open_stamp_duty),
-            ("SCSS Calculator", "Senior Income", "👴", self._open_scss),
-            ("CTC vs Take-Home", "Paycheck Breakdown", "💼", self._open_ctc_takehome),
-            ("Solar Rooftop ROI", "Energy & Payback", "☀️", self._open_solar_roi),
-            ("EV vs Petrol/Diesel", "Car TCO & Break-Even", "⚡", self._open_ev_vs_ice),
+            ("EMI Calculator", "Loan Repayments", "🧮", self._open_emi, "Loans & Debt"),
+            ("SIP Calculator", "Wealth Creation", "📈", self._open_sip, "Investments"),
+            ("Step-Up SIP", "Advanced Wealth", "🚀", self._open_step_up_sip, "Investments"),
+            ("PPF Calculator", "Tax Saving", "🇮🇳", self._open_ppf, "Govt & Tax"),
+            ("NPS Calculator", "Retirement Corpus", "🏛️", self._open_nps, "Govt & Tax"),
+            ("SWP Calculator", "Monthly Withdrawals", "💸", self._open_swp, "Investments"),
+            ("EPF Calculator", "Employee PF", "🏢", self._open_epf, "Govt & Tax"),
+            ("Gratuity Calculator", "End of Service", "🎁", self._open_gratuity, "Govt & Tax"),
+            ("CAGR Calculator", "Growth Rate", "📈", self._open_cagr, "Investments"),
+            ("Buy vs Rent", "Real Estate Check", "🏠", self._open_buy_vs_rent, "Property & Energy"),
+            ("Loan Prepayment", "Debt Free Faster", "🛡️", self._open_loan_prepayment, "Loans & Debt"),
+            ("Emergency Fund", "Safety Net", "🆘", self._open_emergency_fund, "Banking"),
+            ("Life Insurance", "Family Security", "👨‍👩‍👧", self._open_life_insurance, "Everyday"),
+            ("Currency Converter", "Live Rates", "💱", self._open_currency, "Banking"),
+            ("Inflation Calculator", "Future Value", "💸", self._open_inflation, "Banking"),
+            ("Retirement Planner", "Golden Years", "🏖️", self._open_retirement, "Everyday"),
+            ("Tax Estimator", "Liability Check", "🧾", self._open_tax, "Govt & Tax"),
+            ("Compound Interest", "Power of Compounding", "🔄", self._open_compound, "Investments"),
+            ("Goal Planner", "Achieve Dreams", "🎯", self._open_goal_planner, "Investments"),
+            ("ROI Calculator", "Profit Analysis", "📊", self._open_roi, "Investments"),
+            ("FD Calculator", "Fixed Deposit", "🏦", self._open_fd, "Banking"),
+            ("RD Calculator", "Recurring Deposit", "📅", self._open_rd, "Banking"),
+            ("GST Calculator", "Tax Calculation", "🏷️", self._open_gst, "Govt & Tax"),
+            ("BMI Calculator", "Health Check", "⚖️", self._open_bmi, "Everyday"),
+            ("Discount Calculator", "Sale Savings", "🏷️", self._open_discount, "Everyday"),
+            ("Tip Calculator", "Bill Split", "💁", self._open_tip, "Everyday"),
+            ("Fuel Cost", "Travel Expense", "⛽", self._open_fuel, "Property & Energy"),
+            ("Margin Calculator", "Gross Profit", "📈", self._open_margin, "Everyday"),
+            ("Salary Calculator", "Pay Check", "💰", self._open_salary, "Govt & Tax"),
+            ("Lumpsum Calculator", "Wealth Gained", "🏦", self._open_lumpsum, "Investments"),
+            ("Rule of 72", "Years to Double", "⏱️", self._open_rule72, "Investments"),
+            ("Crypto Profit", "Trade ROI", "₿", self._open_crypto, "Investments"),
+            ("Electricity Cost", "Power Bill", "⚡", self._open_electricity, "Property & Energy"),
+            ("Calculator", "Scientific & Basic", "🔢", self._open_calculator, "Everyday"),
+            ("Credit Card Payoff", "Min vs Full Payoff", "💳", self._open_credit_card_payoff, "Loans & Debt"),
+            ("Loan Consolidator", "Top-up & Debt Clear", "🔄", self._open_loan_consolidator, "Loans & Debt"),
+            ("XIRR Calculator", "Actual Return %", "📊", self._open_xirr, "Investments"),
+            ("Rental Yield & NOI", "Property Cash Flow", "🏠", self._open_rental_yield, "Property & Energy"),
+            ("Stamp Duty & Fees", "Property Closing Cost", "📜", self._open_stamp_duty, "Property & Energy"),
+            ("SCSS Calculator", "Senior Income", "👴", self._open_scss, "Govt & Tax"),
+            ("CTC vs Take-Home", "Paycheck Breakdown", "💼", self._open_ctc_takehome, "Govt & Tax"),
+            ("Solar Rooftop ROI", "Energy & Payback", "☀️", self._open_solar_roi, "Property & Energy"),
+            ("EV vs Petrol/Diesel", "Car TCO & Break-Even", "⚡", self._open_ev_vs_ice, "Property & Energy"),
+            ("Post Office MIS", "Monthly Payout + RD", "📮", self._open_pomis, "Govt & Tax"),
+            ("Home Loan Transfer", "Refinance Break-Even", "🔁", self._open_balance_transfer, "Loans & Debt"),
+            ("Education Loan 80E", "Moratorium & Tax Save", "🎓", self._open_education_loan_80e, "Loans & Debt"),
+            ("Home Construction", "Per Sq.Ft Estimator", "🏗️", self._open_home_construction, "Property & Energy"),
         ]
-        
-        row, col = 0, 0
-        cols = 4 # Compact 4-column layout
-        
-        for name, desc, icon, func in tools:
-            card = self._create_tool_card(name, desc, icon, func)
-            grid.addWidget(card, row, col)
-            col += 1
-            if col >= cols:
-                col = 0
-                row += 1
-                
-        layout.addLayout(grid)
-        layout.addStretch()        
+
+        self.grid = QGridLayout()
+        self.grid.setSpacing(15)
+        self.grid.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+
+        for name, desc, icon, func, category in tools:
+            card = self._create_tool_card(name, desc, icon, func, category)
+            self._tool_entries.append({
+                "name": name,
+                "desc": desc,
+                "category": category,
+                "search_key": f"{name} {desc} {category}".lower(),
+                "card": card,
+            })
+
+        layout.addLayout(self.grid)
+
+        # Empty search state
+        self.empty_box = QFrame()
+        self.empty_box.setStyleSheet("QFrame { background: rgba(255,255,255,0.03); border: 1px dashed rgba(255,255,255,0.16); border-radius: 14px; padding: 28px; }")
+        eb_lay = QVBoxLayout(self.empty_box)
+        eb_lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        eb_lbl = QLabel(_t("No calculators match your search or category filter."))
+        eb_lbl.setStyleSheet("color: #94a3b8; font-size: 14px; border: none; background: transparent;")
+        eb_btn = QPushButton(_t("Clear Filters"))
+        eb_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        eb_btn.setStyleSheet("QPushButton { background: #38bdf8; color: #0f172a; border: none; border-radius: 8px; padding: 7px 16px; font-weight: bold; } QPushButton:hover { background: #7dd3fc; }")
+        eb_btn.clicked.connect(self._clear_filters)
+        eb_lay.addWidget(eb_lbl, alignment=Qt.AlignmentFlag.AlignCenter)
+        eb_lay.addWidget(eb_btn, alignment=Qt.AlignmentFlag.AlignCenter)
+        self.empty_box.setVisible(False)
+        layout.addWidget(self.empty_box)
+
+        layout.addStretch()
         scroll.setWidget(content_widget)
         main_layout.addWidget(scroll)
+        self._apply_filters()
 
-    def _create_tool_card(self, name, desc, icon, func):
+    def _update_chip_styles(self):
+        for cat, btn in self._cat_buttons.items():
+            active = (cat == self._active_category)
+            btn.setChecked(active)
+            if active:
+                btn.setStyleSheet("""
+                    QPushButton {
+                        background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #0ea5e9, stop:1 #6366f1);
+                        color: white;
+                        border: 1px solid rgba(255,255,255,0.35);
+                        border-radius: 15px;
+                        padding: 6px 14px;
+                        font-size: 12px;
+                        font-weight: 700;
+                    }
+                """)
+            else:
+                btn.setStyleSheet("""
+                    QPushButton {
+                        background: rgba(255, 255, 255, 0.06);
+                        color: #cbd5e1;
+                        border: 1px solid rgba(255, 255, 255, 0.12);
+                        border-radius: 15px;
+                        padding: 6px 14px;
+                        font-size: 12px;
+                        font-weight: 600;
+                    }
+                    QPushButton:hover {
+                        background: rgba(255, 255, 255, 0.13);
+                        color: white;
+                    }
+                """)
+
+    def _select_category(self, category):
+        self._active_category = category
+        self._update_chip_styles()
+        self._apply_filters()
+
+    def _clear_filters(self):
+        self._active_category = "All"
+        self.search_input.clear()
+        self._update_chip_styles()
+        self._apply_filters()
+
+    def _apply_filters(self):
+        query = (self.search_input.text() or "").strip().lower()
+        # Clear current grid layout slots without deleting widgets
+        while self.grid.count():
+            self.grid.takeAt(0)
+
+        cols = 4
+        visible = 0
+        for entry in self._tool_entries:
+            cat_ok = (self._active_category == "All" or entry["category"] == self._active_category)
+            txt_ok = (not query or query in entry["search_key"])
+            show = cat_ok and txt_ok
+            entry["card"].setVisible(show)
+            if show:
+                self.grid.addWidget(entry["card"], visible // cols, visible % cols)
+                visible += 1
+
+        total = len(self._tool_entries)
+        self.count_label.setText(f"{visible} / {total} {_t('tools')}")
+        self.empty_box.setVisible(visible == 0)
+
+    def _create_tool_card(self, name, desc, icon, func, category=""):
         btn = QPushButton()
         btn.setToolTip(f"Open {name} to calculate {desc}")
-        btn.setFixedSize(220, 140) # Smaller, compact size
+        btn.setFixedSize(220, 154) # Compact card with category badge
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         btn.setStyleSheet("""
             QPushButton {
@@ -131114,6 +132372,11 @@ class ToolsCalculatorsWidget(QWidget):
         desc_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         desc_lbl.setStyleSheet("font-size: 11px; color: #bbbbbb; background: transparent; border: none;")
         card_layout.addWidget(desc_lbl)
+        if category:
+            cat_lbl = QLabel(_t(category))
+            cat_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            cat_lbl.setStyleSheet("font-size: 9px; font-weight: 700; color: #38bdf8; background: transparent; border: none; letter-spacing: 0.3px;")
+            card_layout.addWidget(cat_lbl)
         
         btn.clicked.connect(func)
         return btn
@@ -131269,6 +132532,22 @@ class ToolsCalculatorsWidget(QWidget):
 
     def _open_ev_vs_ice(self):
         d = ModernEvVsIceCalculator(self)
+        d.exec()
+
+    def _open_pomis(self):
+        d = ModernPomisCalculator(self)
+        d.exec()
+
+    def _open_balance_transfer(self):
+        d = ModernLoanBalanceTransferCalculator(self)
+        d.exec()
+
+    def _open_education_loan_80e(self):
+        d = ModernEducationLoan80ECalculator(self)
+        d.exec()
+
+    def _open_home_construction(self):
+        d = ModernHomeConstructionCalculator(self)
         d.exec()
 
     def _open_salary(self):
