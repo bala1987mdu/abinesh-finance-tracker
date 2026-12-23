@@ -77580,6 +77580,135 @@ class DatabaseManager:
         except Exception as e:
             print(f"Migration error for tax refund & insurance suite: {e}")
 
+        # --- 6 New Features Schema: Recycle Bin, Cash Counter, Checkbooks, Card Cycles, FASTag, Municipal Tax ---
+        try:
+            self._execute("""
+                CREATE TABLE IF NOT EXISTS recycle_bin (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    entity_type TEXT NOT NULL,
+                    original_id INTEGER,
+                    label TEXT,
+                    payload_json TEXT NOT NULL,
+                    deleted_at TEXT NOT NULL,
+                    expires_at TEXT NOT NULL
+                )
+            """)
+            self._execute("""
+                CREATE TABLE IF NOT EXISTS cash_denomination_logs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    account_id INTEGER,
+                    account_name TEXT,
+                    count_date TEXT,
+                    denominations_json TEXT DEFAULT '{}',
+                    counted_total REAL DEFAULT 0.0,
+                    book_balance REAL DEFAULT 0.0,
+                    difference REAL DEFAULT 0.0,
+                    notes TEXT DEFAULT '',
+                    created_at TEXT
+                )
+            """)
+            self._execute("""
+                CREATE TABLE IF NOT EXISTS checkbooks (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    account_id INTEGER,
+                    bank_name TEXT,
+                    book_label TEXT,
+                    start_leaf INTEGER NOT NULL,
+                    end_leaf INTEGER NOT NULL,
+                    issued_date TEXT,
+                    status TEXT DEFAULT 'Active',
+                    notes TEXT DEFAULT '',
+                    created_at TEXT
+                )
+            """)
+            self._execute("""
+                CREATE TABLE IF NOT EXISTS cheque_leaves (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    checkbook_id INTEGER NOT NULL,
+                    cheque_number INTEGER NOT NULL,
+                    issue_date TEXT,
+                    payee TEXT DEFAULT '',
+                    amount REAL DEFAULT 0.0,
+                    status TEXT DEFAULT 'Issued',
+                    cleared_date TEXT DEFAULT '',
+                    notes TEXT DEFAULT '',
+                    updated_at TEXT,
+                    FOREIGN KEY(checkbook_id) REFERENCES checkbooks(id) ON DELETE CASCADE
+                )
+            """)
+            self._execute("""
+                CREATE TABLE IF NOT EXISTS credit_card_cycles (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    account_id INTEGER,
+                    card_name TEXT NOT NULL,
+                    statement_day INTEGER DEFAULT 1,
+                    grace_days INTEGER DEFAULT 20,
+                    due_day_override INTEGER DEFAULT 0,
+                    credit_limit REAL DEFAULT 0.0,
+                    statement_amount REAL DEFAULT 0.0,
+                    minimum_due REAL DEFAULT 0.0,
+                    last_statement_date TEXT DEFAULT '',
+                    paid_status TEXT DEFAULT 'Unpaid',
+                    autopay_enabled INTEGER DEFAULT 0,
+                    notes TEXT DEFAULT '',
+                    updated_at TEXT
+                )
+            """)
+            self._execute("""
+                CREATE TABLE IF NOT EXISTS fastag_accounts (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    vehicle_number TEXT NOT NULL,
+                    vehicle_label TEXT DEFAULT '',
+                    tag_id TEXT DEFAULT '',
+                    bank_issuer TEXT DEFAULT '',
+                    current_balance REAL DEFAULT 0.0,
+                    low_balance_threshold REAL DEFAULT 500.0,
+                    monthly_pass_plaza TEXT DEFAULT '',
+                    monthly_pass_expiry TEXT DEFAULT '',
+                    notes TEXT DEFAULT '',
+                    updated_at TEXT
+                )
+            """)
+            self._execute("""
+                CREATE TABLE IF NOT EXISTS fastag_logs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    fastag_id INTEGER NOT NULL,
+                    log_date TEXT,
+                    txn_type TEXT DEFAULT 'Toll Debit',
+                    plaza_name TEXT DEFAULT '',
+                    amount REAL DEFAULT 0.0,
+                    claim_status TEXT DEFAULT 'N/A',
+                    claim_ref TEXT DEFAULT '',
+                    notes TEXT DEFAULT '',
+                    created_at TEXT,
+                    FOREIGN KEY(fastag_id) REFERENCES fastag_accounts(id) ON DELETE CASCADE
+                )
+            """)
+            self._execute("""
+                CREATE TABLE IF NOT EXISTS municipal_tax_receipts (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    property_label TEXT NOT NULL,
+                    assessment_no TEXT DEFAULT '',
+                    tax_type TEXT DEFAULT 'Property Tax',
+                    municipality TEXT DEFAULT '',
+                    owner_name TEXT DEFAULT '',
+                    zone_ward TEXT DEFAULT '',
+                    half_year_period TEXT DEFAULT '',
+                    due_date TEXT DEFAULT '',
+                    amount_due REAL DEFAULT 0.0,
+                    amount_paid REAL DEFAULT 0.0,
+                    payment_date TEXT DEFAULT '',
+                    receipt_no TEXT DEFAULT '',
+                    status TEXT DEFAULT 'Pending',
+                    receipt_path TEXT DEFAULT '',
+                    notes TEXT DEFAULT '',
+                    created_at TEXT,
+                    updated_at TEXT
+                )
+            """)
+        except Exception as e:
+            print(f"Migration error for 6 new feature tables: {e}")
+
         try:
             self.populate_financial_desk_defaults()
         except Exception as e:
@@ -79140,6 +79269,24 @@ class DatabaseManager:
         ))
 
     def delete_warranty_item(self, item_id):
+        try:
+            row = self._execute("SELECT * FROM warranty_items WHERE id=?", (item_id,), fetchone=True)
+            cols_info = self._execute("PRAGMA table_info(warranty_items)", fetchall=True) or []
+            if row and cols_info:
+                col_names = [c[1] for c in cols_info]
+                payload = {}
+                for k, v in zip(col_names, row):
+                    if isinstance(v, (bytes, bytearray)):
+                        import base64 as _b64
+                        payload[k] = {"__b64__": _b64.b64encode(v).decode("ascii")}
+                    else:
+                        payload[k] = v
+                label = f"{payload.get('item_name') or 'Warranty Item'}"
+                if payload.get("brand_name"):
+                    label += f" ({payload.get('brand_name')})"
+                self.archive_to_recycle_bin("warranty", item_id, label, payload)
+        except Exception as _e:
+            print(f"Soft-delete warranty archive warning: {_e}")
         return self._execute("DELETE FROM warranty_items WHERE id=?", (item_id,))
 
     def get_warranty_items(self):
@@ -79275,8 +79422,134 @@ class DatabaseManager:
                 if not self.update_account_balance(acc_id, tr_amount, is_deposit_to_reverse):
                     return False
 
+            try:
+                raw_row = self._execute("SELECT * FROM transactions WHERE id = ?", (tr_id,), fetchone=True)
+                cols_info = self._execute("PRAGMA table_info(transactions)", fetchall=True) or []
+                if raw_row and cols_info:
+                    col_names = [c[1] for c in cols_info]
+                    payload = {}
+                    for k, v in zip(col_names, raw_row):
+                        if isinstance(v, (bytes, bytearray)):
+                            import base64 as _b64
+                            payload[k] = {"__b64__": _b64.b64encode(v).decode("ascii")}
+                        else:
+                            payload[k] = v
+                    desc_s = payload.get("description") or payload.get("category") or "Transaction"
+                    amt_v = float(payload.get("amount") or 0.0)
+                    label = f"{tr_type} ₹{amt_v:,.2f} — {desc_s}"
+                    self.archive_to_recycle_bin("transaction", tr_id, label, payload)
+            except Exception as _e:
+                print(f"Soft-delete transaction archive warning: {_e}")
             return self._execute("DELETE FROM transactions WHERE id = ?", (tr_id,))
         return False
+
+    def archive_to_recycle_bin(self, entity_type, original_id, label, payload_dict, retention_days=30):
+        """Save a deleted entity snapshot into the 30-day Recycle Bin."""
+        now_dt = datetime.datetime.now()
+        exp_dt = now_dt + datetime.timedelta(days=int(retention_days))
+        self.purge_expired_recycle_bin()
+        return self._execute(
+            "INSERT INTO recycle_bin (entity_type, original_id, label, payload_json, deleted_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                str(entity_type),
+                original_id,
+                str(label or ""),
+                json.dumps(payload_dict, default=str),
+                now_dt.isoformat(timespec="seconds"),
+                exp_dt.isoformat(timespec="seconds"),
+            ),
+        )
+
+    def purge_expired_recycle_bin(self):
+        """Permanently purge Recycle Bin items older than 30 days."""
+        now_iso = datetime.datetime.now().isoformat(timespec="seconds")
+        return self._execute("DELETE FROM recycle_bin WHERE expires_at < ?", (now_iso,))
+
+    def delete_bill(self, bill_id):
+        """Soft-delete a bill row into the 30-day Recycle Bin."""
+        try:
+            row = self._execute("SELECT * FROM bills WHERE id = ?", (bill_id,), fetchone=True)
+            cols_info = self._execute("PRAGMA table_info(bills)", fetchall=True) or []
+            if row and cols_info:
+                payload = {c[1]: v for c, v in zip(cols_info, row)}
+                label = f"Bill ₹{float(payload.get('amount') or 0):,.2f} — {payload.get('category') or 'Bill'} (due {payload.get('due_date') or ''})"
+                self.archive_to_recycle_bin("bill", bill_id, label, payload)
+        except Exception as _e:
+            print(f"Soft-delete bill archive warning: {_e}")
+        return self._execute("DELETE FROM bills WHERE id = ?", (bill_id,))
+
+    def get_recycle_bin_items(self, entity_type=None):
+        self.purge_expired_recycle_bin()
+        if entity_type and entity_type != "All":
+            return self._execute(
+                "SELECT id, entity_type, original_id, label, deleted_at, expires_at FROM recycle_bin WHERE entity_type = ? ORDER BY deleted_at DESC, id DESC",
+                (entity_type,),
+                fetchall=True,
+            ) or []
+        return self._execute(
+            "SELECT id, entity_type, original_id, label, deleted_at, expires_at FROM recycle_bin ORDER BY deleted_at DESC, id DESC",
+            fetchall=True,
+        ) or []
+
+    def restore_recycle_bin_item(self, rb_id):
+        """Restore a soft-deleted transaction, bill, or warranty item back to its table."""
+        row = self._execute(
+            "SELECT entity_type, original_id, payload_json FROM recycle_bin WHERE id = ?",
+            (rb_id,),
+            fetchone=True,
+        )
+        if not row:
+            return False, "Item not found in Recycle Bin."
+        entity_type, _orig_id, payload_json = row
+        table_map = {
+            "transaction": "transactions",
+            "bill": "bills",
+            "warranty": "warranty_items",
+        }
+        table_name = table_map.get(entity_type)
+        if not table_name:
+            return False, f"Unsupported entity type: {entity_type}"
+        try:
+            import base64 as _b64
+            payload = json.loads(payload_json or "{}")
+            cols_info = self._execute(f"PRAGMA table_info({table_name})", fetchall=True) or []
+            valid_cols = {c[1] for c in cols_info}
+            insert_cols = []
+            insert_vals = []
+            for k, v in payload.items():
+                if k == "id" or k not in valid_cols:
+                    continue
+                if isinstance(v, dict) and "__b64__" in v:
+                    v = _b64.b64decode(v["__b64__"].encode("ascii"))
+                insert_cols.append(k)
+                insert_vals.append(v)
+            if not insert_cols:
+                return False, "Snapshot payload is empty."
+            placeholders = ", ".join(["?"] * len(insert_cols))
+            col_sql = ", ".join(insert_cols)
+            self._execute(f"INSERT INTO {table_name} ({col_sql}) VALUES ({placeholders})", tuple(insert_vals))
+
+            # Re-apply balance effect when restoring a Paid transaction
+            if entity_type == "transaction":
+                bill_status = payload.get("bill_status")
+                if bill_status in ("Paid", _t("Paid")):
+                    acc_id = payload.get("account_id")
+                    amt = float(payload.get("amount") or 0.0)
+                    tr_type = payload.get("type")
+                    is_dep = tr_type in ("Income", _t("Income"))
+                    if acc_id is not None and amt:
+                        self.update_account_balance(acc_id, amt, is_dep)
+
+            self._execute("DELETE FROM recycle_bin WHERE id = ?", (rb_id,))
+            return True, f"Restored {entity_type} successfully."
+        except Exception as e:
+            return False, f"Restore failed: {e}"
+
+    def delete_recycle_bin_item_permanently(self, rb_id):
+        return self._execute("DELETE FROM recycle_bin WHERE id = ?", (rb_id,))
+
+    def empty_recycle_bin(self):
+        return self._execute("DELETE FROM recycle_bin")
 
     def auto_update_unpaid_transactions(self):
         """Find unpaid transactions whose date has reached today and mark them as Paid."""
@@ -86744,6 +87017,52 @@ class AccountsWidget(QWidget):
         filter_bar.addWidget(self.reset_cols_button)
         main_layout.addWidget(filter_bar_frame)
 
+        # --- 3b. Account Utilities Strip (Cash Counter, Checkbook, Card Cycles, FASTag, Municipal Tax, Recycle Bin) ---
+        acc_tools_frame = QFrame(self)
+        acc_tools_frame.setObjectName("accounts_tools_strip")
+        acc_tools_frame.setStyleSheet("""
+            QFrame#accounts_tools_strip {
+                background: rgba(15, 23, 42, 0.72);
+                border: 1px solid rgba(148, 163, 184, 0.14);
+                border-radius: 10px;
+            }
+        """)
+        acc_tools_lay = QHBoxLayout(acc_tools_frame)
+        acc_tools_lay.setContentsMargins(10, 6, 10, 6)
+        acc_tools_lay.setSpacing(8)
+        _tool_pill_ss = """
+            QPushButton {
+                background: rgba(30, 41, 59, 0.85);
+                color: #e2e8f0;
+                border: 1px solid rgba(148, 163, 184, 0.22);
+                border-radius: 8px;
+                padding: 5px 11px;
+                font-size: 11px;
+                font-weight: 700;
+            }
+            QPushButton:hover {
+                background: rgba(56, 189, 248, 0.18);
+                border: 1px solid rgba(56, 189, 248, 0.55);
+                color: #e0f2fe;
+            }
+        """
+        for _lbl, _tip, _slot in [
+            ("💵 Cash Counter", "Count physical notes/coins and reconcile Cash wallet balance", self._open_cash_counter),
+            ("📝 Checkbook", "Checkbook & cheque leaf register (clearance, stop-payment)", self._open_cheque_register),
+            ("💳 Card Cycles", "Credit card statement day, grace period & due date manager", self._open_card_cycles),
+            ("🛣️ FASTag & Tolls", "FASTag balances, monthly passes & double-deduction claims", self._open_fastag_manager),
+            ("🏛️ Property & Water Tax", "Property, underground sewage & water tax receipt archive", self._open_municipal_tax),
+            ("♻️ Recycle Bin", "Restore deleted transactions, bills & warranties (30 days)", self._open_recycle_bin_acc),
+        ]:
+            _b = QPushButton(_t(_lbl).replace("&", "&&"), acc_tools_frame)
+            _b.setToolTip(_t(_tip))
+            _b.setCursor(Qt.CursorShape.PointingHandCursor)
+            _b.setStyleSheet(_tool_pill_ss)
+            _b.clicked.connect(_slot)
+            acc_tools_lay.addWidget(_b)
+        acc_tools_lay.addStretch()
+        main_layout.addWidget(acc_tools_frame)
+
         # --- 4. Compact Frosted Table Card Container ---
         self.table_card = QFrame(self)
         self.table_card.setObjectName("accounts_table_card")
@@ -87930,6 +88249,48 @@ class AccountsWidget(QWidget):
 
         self.selected_account_id = None
         self.emi_button.setEnabled(False)
+
+    def _open_cash_counter(self):
+        dlg = CashDenominationDialog(self.db, self)
+        dlg.exec()
+        if getattr(dlg, "balance_adjusted", False):
+            try:
+                self.refresh_accounts()
+            except Exception:
+                pass
+            try:
+                self.account_changed.emit()
+            except Exception:
+                pass
+
+    def _open_cheque_register(self):
+        dlg = ChequeRegisterDialog(self.db, self)
+        dlg.exec()
+
+    def _open_card_cycles(self):
+        dlg = CreditCardCycleDialog(self.db, self)
+        dlg.exec()
+
+    def _open_fastag_manager(self):
+        dlg = FASTagManagerDialog(self.db, self)
+        dlg.exec()
+
+    def _open_municipal_tax(self):
+        dlg = MunicipalTaxArchiveDialog(self.db, self)
+        dlg.exec()
+
+    def _open_recycle_bin_acc(self):
+        dlg = RecycleBinDialog(self.db, self)
+        dlg.exec()
+        if getattr(dlg, "restored_any", False):
+            try:
+                self.refresh_accounts()
+            except Exception:
+                pass
+            try:
+                self.account_changed.emit()
+            except Exception:
+                pass
 
     def show_emi_calculator(self):
         if not self.selected_account_id:
@@ -91763,6 +92124,13 @@ class TransactionsWidget(QWidget):
         dlg = ActionTimelineExplorerDialog(self.undo_manager, self)
         dlg.exec()
 
+    def _open_recycle_bin(self):
+        dlg = RecycleBinDialog(self.db, self)
+        dlg.exec()
+        if getattr(dlg, "restored_any", False):
+            self.refresh_tr_table()
+            self.transaction_changed.emit()
+
     def _toggle_dual_currency(self):
         self.dual_currency_enabled = not getattr(self, 'dual_currency_enabled', False)
         status_txt = "ON" if self.dual_currency_enabled else "OFF"
@@ -92281,6 +92649,15 @@ class TransactionsWidget(QWidget):
         timeline_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         timeline_btn.clicked.connect(self._open_action_timeline)
         icons_lay.addWidget(timeline_btn)
+
+        recycle_btn = QPushButton("♻️", icons_dock)
+        recycle_btn.setToolTip(_t("♻️ Recycle Bin — Restore deleted transactions, bills & warranties (30-day recovery)"))
+        recycle_btn.setStyleSheet(hd_icon_style)
+        recycle_btn.setFixedSize(28, 26)
+        recycle_btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        recycle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        recycle_btn.clicked.connect(self._open_recycle_bin)
+        icons_lay.addWidget(recycle_btn)
 
         dual_curr_btn = QPushButton("🌐", icons_dock)
         dual_curr_btn.setToolTip(_t("🌐 Multi-Currency Dual-Amount Ledger Display (Show Foreign vs Base Amount)"))
@@ -139733,6 +140110,1611 @@ class LogDataUsageDialog(AnimatedDialog):
         except Exception as e:
             QMessageBox.critical(self, "Error", f"Failed to log usage: {e}")
 
+# ==============================================================================
+# 6 NEW MODULES: RECYCLE BIN, CASH COUNTER, CHECKBOOK, CARD CYCLES, FASTAG,
+#              & PROPERTY / UNDERGROUND SEWAGE / WATER TAX RECEIPT ARCHIVE
+# ==============================================================================
+
+_SUITE_DARK_SS = """
+    QDialog, QWidget#SuiteRoot { background-color: #0f172a; color: #f8fafc; }
+    QLabel { color: #e2e8f0; background: transparent; border: none; }
+    QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit, QTextEdit {
+        background: #1e293b; color: #f8fafc;
+        border: 1px solid #334155; border-radius: 6px; padding: 5px 8px;
+    }
+    QComboBox QAbstractItemView { background: #1e293b; color: #f8fafc; selection-background-color: #0284c7; }
+    QTableWidget {
+        background: rgba(15, 23, 42, 0.92); color: #e2e8f0;
+        border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 10px;
+        gridline-color: rgba(148, 163, 184, 0.12);
+    }
+    QTableWidget::item:selected { background: rgba(56, 189, 248, 0.25); color: white; }
+    QHeaderView::section {
+        background: #1e293b; color: #94a3b8; font-weight: 700; font-size: 11px;
+        padding: 6px; border: none; border-bottom: 1px solid #334155;
+    }
+    QTabWidget::pane { border: 1px solid #334155; border-radius: 10px; background: rgba(15, 23, 42, 0.7); }
+    QTabBar::tab {
+        background: #1e293b; color: #94a3b8; padding: 7px 14px; margin-right: 4px;
+        border-top-left-radius: 8px; border-top-right-radius: 8px; font-weight: 700;
+    }
+    QTabBar::tab:selected { background: #0284c7; color: white; }
+"""
+
+
+def _suite_btn_style(bg="#0284c7", hover="#0369a1", fg="white"):
+    return (
+        f"QPushButton {{ background: {bg}; color: {fg}; border: none; border-radius: 7px; "
+        f"padding: 6px 13px; font-weight: 700; font-size: 12px; }}"
+        f"QPushButton:hover {{ background: {hover}; }}"
+    )
+
+
+def _suite_kpi_card(title, value, accent="#38bdf8"):
+    card = QFrame()
+    card.setStyleSheet(
+        f"QFrame {{ background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(148,163,184,0.18); "
+        f"border-top: 2px solid {accent}; border-radius: 10px; padding: 6px 10px; }}"
+    )
+    lay = QVBoxLayout(card)
+    lay.setContentsMargins(6, 4, 6, 4)
+    lay.setSpacing(2)
+    t = QLabel(_t(title))
+    t.setStyleSheet("color: #94a3b8; font-size: 10px; font-weight: 700; border: none; background: transparent;")
+    v = QLabel(value)
+    v.setStyleSheet(f"color: {accent}; font-size: 16px; font-weight: 800; border: none; background: transparent;")
+    lay.addWidget(t)
+    lay.addWidget(v)
+    return card, v
+
+
+# -------------------- 1. RECYCLE BIN / SOFT-DELETE RECOVERY --------------------
+
+class RecycleBinDialog(QDialog):
+    """30-Day Recycle Bin for accidentally deleted transactions, bills, and warranties."""
+
+    def __init__(self, db, parent=None):
+        super().__init__(parent)
+        self.db = db
+        self.restored_any = False
+        self.setWindowTitle(_t("♻️ Recycle Bin (30-Day Recovery)"))
+        self.resize(960, 580)
+        self.setMinimumSize(780, 460)
+        self.setStyleSheet(_SUITE_DARK_SS)
+        self._build_ui()
+        self.refresh()
+
+    def _build_ui(self):
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(18, 16, 18, 16)
+        lay.setSpacing(12)
+
+        hdr = QHBoxLayout()
+        title = QLabel(_t("♻️ Recycle Bin — 30-Day Soft-Delete Recovery"))
+        title.setStyleSheet("font-size: 20px; font-weight: 800; color: #38bdf8;")
+        hdr.addWidget(title)
+        hdr.addStretch()
+        self.btn_close = QPushButton(_t("Close"))
+        self.btn_close.setStyleSheet(_suite_btn_style("#334155", "#475569"))
+        self.btn_close.clicked.connect(self.accept)
+        hdr.addWidget(self.btn_close)
+        lay.addLayout(hdr)
+
+        sub = QLabel(_t("Deleted transactions, bills, and warranties are kept here for 30 days before permanent automatic purge."))
+        sub.setStyleSheet("color: #94a3b8; font-size: 12px;")
+        lay.addWidget(sub)
+
+        kpi_row = QHBoxLayout()
+        kpi_row.setSpacing(10)
+        c1, self.k_total = _suite_kpi_card("ITEMS IN BIN", "0", "#38bdf8")
+        c2, self.k_txn = _suite_kpi_card("TRANSACTIONS", "0", "#2ecc71")
+        c3, self.k_bill = _suite_kpi_card("BILLS", "0", "#f59e0b")
+        c4, self.k_war = _suite_kpi_card("WARRANTIES", "0", "#a855f7")
+        for c in (c1, c2, c3, c4):
+            kpi_row.addWidget(c, 1)
+        lay.addLayout(kpi_row)
+
+        bar = QHBoxLayout()
+        bar.setSpacing(8)
+        self.filter_type = QComboBox()
+        self.filter_type.addItems(["All", "transaction", "bill", "warranty"])
+        self.filter_type.currentTextChanged.connect(self.refresh)
+        self.search_inp = QLineEdit()
+        self.search_inp.setPlaceholderText(_t("Search deleted items..."))
+        self.search_inp.setClearButtonEnabled(True)
+        self.search_inp.textChanged.connect(self.refresh)
+
+        self.btn_restore = QPushButton(_t("↩ Restore Selected"))
+        self.btn_restore.setStyleSheet(_suite_btn_style("#16a34a", "#15803d"))
+        self.btn_restore.clicked.connect(self._restore_selected)
+
+        self.btn_perm_del = QPushButton(_t("🗑️ Delete Permanently"))
+        self.btn_perm_del.setStyleSheet(_suite_btn_style("#dc2626", "#b91c1c"))
+        self.btn_perm_del.clicked.connect(self._delete_selected)
+
+        self.btn_empty = QPushButton(_t("Empty Bin"))
+        self.btn_empty.setStyleSheet(_suite_btn_style("#475569", "#64748b"))
+        self.btn_empty.clicked.connect(self._empty_bin)
+
+        bar.addWidget(self.filter_type)
+        bar.addWidget(self.search_inp, 1)
+        bar.addWidget(self.btn_restore)
+        bar.addWidget(self.btn_perm_del)
+        bar.addWidget(self.btn_empty)
+        lay.addLayout(bar)
+
+        self.table = QTableWidget(0, 6)
+        self.table.setHorizontalHeaderLabels(["Bin ID", "Type", "Description", "Deleted On", "Auto-Purge In", "Expires On"])
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setColumnWidth(0, 64)
+        self.table.setColumnWidth(1, 105)
+        self.table.setColumnWidth(3, 145)
+        self.table.setColumnWidth(4, 110)
+        self.table.setColumnWidth(5, 145)
+        lay.addWidget(self.table, 1)
+
+    def refresh(self):
+        all_rows = self.db.get_recycle_bin_items("All") if self.db else []
+        counts = {"transaction": 0, "bill": 0, "warranty": 0}
+        for r in all_rows:
+            if r[1] in counts:
+                counts[r[1]] += 1
+        self.k_total.setText(str(len(all_rows)))
+        self.k_txn.setText(str(counts["transaction"]))
+        self.k_bill.setText(str(counts["bill"]))
+        self.k_war.setText(str(counts["warranty"]))
+
+        sel_type = self.filter_type.currentText()
+        q = (self.search_inp.text() or "").strip().lower()
+        now_dt = datetime.datetime.now()
+        shown = []
+        for r in all_rows:
+            if sel_type != "All" and r[1] != sel_type:
+                continue
+            if q and q not in f"{r[1]} {r[3] or ''}".lower():
+                continue
+            shown.append(r)
+
+        self.table.setRowCount(len(shown))
+        for i, (rb_id, etype, _oid, label, del_at, exp_at) in enumerate(shown):
+            try:
+                days_left = max(0, (datetime.datetime.fromisoformat(exp_at) - now_dt).days)
+            except Exception:
+                days_left = 30
+            self.table.setItem(i, 0, QTableWidgetItem(str(rb_id)))
+            t_item = QTableWidgetItem(etype.title())
+            self.table.setItem(i, 1, t_item)
+            self.table.setItem(i, 2, QTableWidgetItem(str(label or "")))
+            self.table.setItem(i, 3, QTableWidgetItem(str(del_at).replace("T", " ")))
+            d_item = QTableWidgetItem(f"{days_left} days left")
+            d_item.setForeground(QColor("#f87171" if days_left <= 3 else "#fbbf24" if days_left <= 7 else "#4ade80"))
+            self.table.setItem(i, 4, d_item)
+            self.table.setItem(i, 5, QTableWidgetItem(str(exp_at).replace("T", " ")))
+
+    def _selected_ids(self):
+        rows = sorted({idx.row() for idx in self.table.selectionModel().selectedRows()})
+        ids = []
+        for r in rows:
+            it = self.table.item(r, 0)
+            if it:
+                ids.append(int(it.text()))
+        return ids
+
+    def _restore_selected(self):
+        ids = self._selected_ids()
+        if not ids:
+            QMessageBox.information(self, _t("Recycle Bin"), _t("Select one or more items to restore."))
+            return
+        ok_count = 0
+        errs = []
+        for rb_id in ids:
+            ok, msg = self.db.restore_recycle_bin_item(rb_id)
+            if ok:
+                ok_count += 1
+            else:
+                errs.append(msg)
+        if ok_count:
+            self.restored_any = True
+        self.refresh()
+        if errs:
+            QMessageBox.warning(self, _t("Restore"), f"Restored {ok_count}, failed {len(errs)}:\n" + "\n".join(errs[:5]))
+        else:
+            QMessageBox.information(self, _t("Restored"), f"Successfully restored {ok_count} item(s)!")
+
+    def _delete_selected(self):
+        ids = self._selected_ids()
+        if not ids:
+            QMessageBox.information(self, _t("Recycle Bin"), _t("Select one or more items to delete permanently."))
+            return
+        if QMessageBox.question(
+            self, _t("Permanent Delete"),
+            f"Permanently delete {len(ids)} item(s)? This cannot be undone."
+        ) != QMessageBox.StandardButton.Yes:
+            return
+        for rb_id in ids:
+            self.db.delete_recycle_bin_item_permanently(rb_id)
+        self.refresh()
+
+    def _empty_bin(self):
+        if self.table.rowCount() == 0 and not self.db.get_recycle_bin_items("All"):
+            return
+        if QMessageBox.question(
+            self, _t("Empty Recycle Bin"),
+            _t("Permanently delete ALL items in the Recycle Bin? This cannot be undone.")
+        ) != QMessageBox.StandardButton.Yes:
+            return
+        self.db.empty_recycle_bin()
+        self.refresh()
+
+
+# -------------------- 2. CASH DENOMINATION COUNTER & LOG --------------------
+
+class CashDenominationDialog(QDialog):
+    """Physical cash note/coin counter with book-balance reconciliation and saved count logs."""
+
+    DENOMINATIONS = [2000, 500, 200, 100, 50, 20, 10, 5, 2, 1]
+
+    def __init__(self, db, parent=None):
+        super().__init__(parent)
+        self.db = db
+        self.balance_adjusted = False
+        self.spins = {}
+        self.sub_labels = {}
+        self.setWindowTitle(_t("💵 Cash Denomination Counter & Reconciliation Log"))
+        self.resize(980, 650)
+        self.setMinimumSize(840, 540)
+        self.setStyleSheet(_SUITE_DARK_SS)
+        self._build_ui()
+        self._load_accounts()
+        self._recompute()
+        self._refresh_history()
+
+    @classmethod
+    def compute_total(cls, counts_dict):
+        return sum(int(k) * max(0, int(v)) for k, v in counts_dict.items())
+
+    def _build_ui(self):
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(18, 16, 18, 16)
+        lay.setSpacing(10)
+
+        hdr = QLabel(_t("💵 Cash Denomination Counter & Wallet Reconciliation"))
+        hdr.setStyleSheet("font-size: 20px; font-weight: 800; color: #2ecc71;")
+        lay.addWidget(hdr)
+
+        tabs = QTabWidget()
+        # Tab 1: Counter
+        t1 = QWidget()
+        t1_lay = QVBoxLayout(t1)
+        t1_lay.setContentsMargins(12, 12, 12, 12)
+        t1_lay.setSpacing(10)
+
+        top = QHBoxLayout()
+        top.addWidget(QLabel(_t("Cash Account:")))
+        self.acc_combo = QComboBox()
+        self.acc_combo.currentIndexChanged.connect(self._recompute)
+        top.addWidget(self.acc_combo, 1)
+        top.addWidget(QLabel(_t("Count Date:")))
+        self.date_edit = QDateEdit(QDate.currentDate())
+        self.date_edit.setCalendarPopup(True)
+        self.date_edit.setDisplayFormat("yyyy-MM-dd")
+        top.addWidget(self.date_edit)
+        t1_lay.addLayout(top)
+
+        k_row = QHBoxLayout()
+        k_row.setSpacing(10)
+        c1, self.k_counted = _suite_kpi_card("COUNTED PHYSICAL CASH", "₹ 0", "#2ecc71")
+        c2, self.k_book = _suite_kpi_card("ACCOUNT BOOK BALANCE", "₹ 0", "#38bdf8")
+        c3, self.k_diff = _suite_kpi_card("DIFFERENCE (OVER / SHORT)", "₹ 0", "#f59e0b")
+        c4, self.k_notes = _suite_kpi_card("TOTAL PIECES", "0", "#a855f7")
+        for c in (c1, c2, c3, c4):
+            k_row.addWidget(c, 1)
+        t1_lay.addLayout(k_row)
+
+        grid_frame = QFrame()
+        grid_frame.setStyleSheet("QFrame { background: rgba(30,41,59,0.55); border: 1px solid #334155; border-radius: 10px; padding: 8px; }")
+        grid = QGridLayout(grid_frame)
+        grid.setHorizontalSpacing(22)
+        grid.setVerticalSpacing(8)
+        for idx, denom in enumerate(self.DENOMINATIONS):
+            col_off = 0 if idx < 5 else 3
+            row = idx if idx < 5 else idx - 5
+            tag = f"₹{denom:,}" + (" (Old)" if denom == 2000 else (" Coin" if denom <= 5 else " Note"))
+            lbl = QLabel(tag)
+            lbl.setStyleSheet("font-weight: 700; color: #f8fafc; min-width: 90px;")
+            sp = QSpinBox()
+            sp.setRange(0, 100000)
+            sp.setMinimumWidth(85)
+            sp.valueChanged.connect(self._recompute)
+            sub = QLabel("₹ 0")
+            sub.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            sub.setStyleSheet("color: #38bdf8; font-weight: 700; min-width: 95px;")
+            self.spins[denom] = sp
+            self.sub_labels[denom] = sub
+            grid.addWidget(lbl, row, col_off)
+            grid.addWidget(sp, row, col_off + 1)
+            grid.addWidget(sub, row, col_off + 2)
+        t1_lay.addWidget(grid_frame)
+
+        note_row = QHBoxLayout()
+        note_row.addWidget(QLabel(_t("Notes:")))
+        self.notes_inp = QLineEdit()
+        self.notes_inp.setPlaceholderText(_t("e.g., Home wallet + locker cash evening count"))
+        note_row.addWidget(self.notes_inp, 1)
+        t1_lay.addLayout(note_row)
+
+        btns = QHBoxLayout()
+        btn_clr = QPushButton(_t("Clear Counts"))
+        btn_clr.setStyleSheet(_suite_btn_style("#475569", "#64748b"))
+        btn_clr.clicked.connect(self._clear_counts)
+
+        btn_save = QPushButton(_t("💾 Save Count Log"))
+        btn_save.setStyleSheet(_suite_btn_style("#0284c7", "#0369a1"))
+        btn_save.clicked.connect(self._save_log)
+
+        btn_adj = QPushButton(_t("⚖️ Save & Post Balance Adjustment").replace("&", "&&"))
+        btn_adj.setStyleSheet(_suite_btn_style("#16a34a", "#15803d"))
+        btn_adj.clicked.connect(self._post_adjustment)
+
+        btns.addWidget(btn_clr)
+        btns.addStretch()
+        btns.addWidget(btn_save)
+        btns.addWidget(btn_adj)
+        t1_lay.addLayout(btns)
+        tabs.addTab(t1, _t("💵 Counter & Reconcile").replace("&", "&&"))
+
+        # Tab 2: History Log
+        t2 = QWidget()
+        t2_lay = QVBoxLayout(t2)
+        t2_lay.setContentsMargins(12, 12, 12, 12)
+        self.hist_table = QTableWidget(0, 7)
+        self.hist_table.setHorizontalHeaderLabels(["ID", "Date", "Account", "Counted", "Book Balance", "Diff", "Notes"])
+        self.hist_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.hist_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.hist_table.horizontalHeader().setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
+        self.hist_table.verticalHeader().setVisible(False)
+        self.hist_table.setColumnWidth(0, 50)
+        t2_lay.addWidget(self.hist_table, 1)
+        h_btns = QHBoxLayout()
+        h_btns.addStretch()
+        btn_del = QPushButton(_t("🗑️ Delete Selected Log"))
+        btn_del.setStyleSheet(_suite_btn_style("#dc2626", "#b91c1c"))
+        btn_del.clicked.connect(self._delete_log)
+        h_btns.addWidget(btn_del)
+        t2_lay.addLayout(h_btns)
+        tabs.addTab(t2, _t("📜 Saved Count History"))
+
+        lay.addWidget(tabs, 1)
+
+    def _load_accounts(self):
+        self.acc_combo.clear()
+        accs = self.db.get_accounts() if self.db else []
+        # Prioritize Cash accounts first
+        cash_first = sorted(accs, key=lambda a: (0 if "cash" in str(a[3] or "").lower() or "cash" in str(a[1] or "").lower() else 1, str(a[1] or "")))
+        for a in cash_first:
+            if len(a) > 11 and a[11]:
+                continue
+            self.acc_combo.addItem(f"{a[1]} ({a[3]}) — {_fmt_inr_indian(a[2] or 0)}", (a[0], a[1], float(a[2] or 0.0)))
+
+    def _current_account_info(self):
+        data = self.acc_combo.currentData()
+        if data:
+            return data
+        return (None, "Cash Wallet", 0.0)
+
+    def _recompute(self):
+        counts = {d: self.spins[d].value() for d in self.DENOMINATIONS}
+        total = 0.0
+        pieces = 0
+        for d, qty in counts.items():
+            sub = d * qty
+            total += sub
+            pieces += qty
+            self.sub_labels[d].setText(_fmt_inr_indian(sub))
+        _aid, _aname, book = self._current_account_info()
+        diff = total - book
+        self.k_counted.setText(_fmt_inr_indian(total))
+        self.k_book.setText(_fmt_inr_indian(book))
+        self.k_notes.setText(str(pieces))
+        if abs(diff) < 0.01:
+            self.k_diff.setText("MATCHED ✓")
+            self.k_diff.setStyleSheet("color: #2ecc71; font-size: 16px; font-weight: 800; border: none; background: transparent;")
+        elif diff > 0:
+            self.k_diff.setText(f"+{_fmt_inr_indian(diff)}")
+            self.k_diff.setStyleSheet("color: #38bdf8; font-size: 16px; font-weight: 800; border: none; background: transparent;")
+        else:
+            self.k_diff.setText(_fmt_inr_indian(diff))
+            self.k_diff.setStyleSheet("color: #f87171; font-size: 16px; font-weight: 800; border: none; background: transparent;")
+        return counts, total, book, diff
+
+    def _clear_counts(self):
+        for sp in self.spins.values():
+            sp.setValue(0)
+        self.notes_inp.clear()
+
+    def _save_log(self, quiet=False):
+        counts, total, book, diff = self._recompute()
+        aid, aname, _ = self._current_account_info()
+        now_s = datetime.datetime.now().isoformat(timespec="seconds")
+        c_date = self.date_edit.date().toString("yyyy-MM-dd")
+        self.db._execute(
+            """INSERT INTO cash_denomination_logs
+               (account_id, account_name, count_date, denominations_json, counted_total, book_balance, difference, notes, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (aid, aname, c_date, json.dumps({str(k): v for k, v in counts.items() if v > 0}), total, book, diff, self.notes_inp.text().strip(), now_s),
+        )
+        self._refresh_history()
+        if not quiet:
+            QMessageBox.information(self, _t("Saved"), _t("Cash count logged successfully!"))
+
+    def _post_adjustment(self):
+        counts, total, book, diff = self._recompute()
+        aid, aname, _ = self._current_account_info()
+        if not aid:
+            QMessageBox.warning(self, _t("Account Required"), _t("Please create/select a Cash account first."))
+            return
+        if abs(diff) < 0.01:
+            self._save_log(quiet=True)
+            QMessageBox.information(self, _t("Already Matched"), _t("Physical cash matches book balance — log saved, no adjustment needed!"))
+            return
+        ttype = _t("Income") if diff > 0 else _t("Expense")
+        amt = abs(diff)
+        if QMessageBox.question(
+            self, _t("Post Adjustment"),
+            f"Save count log and post {ttype} adjustment of {_fmt_inr_indian(amt)} to '{aname}'?"
+        ) != QMessageBox.StandardButton.Yes:
+            return
+        self._save_log(quiet=True)
+        c_date = self.date_edit.date().toString("yyyy-MM-dd")
+        self.db.add_transaction(
+            c_date,
+            f"Cash Count Reconciliation ({'Surplus' if diff > 0 else 'Shortage'})",
+            amt,
+            "Cash Adjustment",
+            ttype,
+            aid,
+            notes=self.notes_inp.text().strip() or "Adjusted via Cash Denomination Counter",
+            bill_status="Paid",
+        )
+        self.balance_adjusted = True
+        self._load_accounts()
+        self._recompute()
+        QMessageBox.information(self, _t("Reconciled"), f"Posted adjustment of {_fmt_inr_indian(amt)} and updated balance!")
+
+    def _refresh_history(self):
+        rows = self.db._execute(
+            "SELECT id, count_date, account_name, counted_total, book_balance, difference, notes FROM cash_denomination_logs ORDER BY count_date DESC, id DESC",
+            fetchall=True,
+        ) or []
+        self.hist_table.setRowCount(len(rows))
+        for i, (rid, dt, aname, counted, book, diff, notes) in enumerate(rows):
+            self.hist_table.setItem(i, 0, QTableWidgetItem(str(rid)))
+            self.hist_table.setItem(i, 1, QTableWidgetItem(str(dt or "")))
+            self.hist_table.setItem(i, 2, QTableWidgetItem(str(aname or "")))
+            self.hist_table.setItem(i, 3, QTableWidgetItem(_fmt_inr_indian(counted or 0)))
+            self.hist_table.setItem(i, 4, QTableWidgetItem(_fmt_inr_indian(book or 0)))
+            d_it = QTableWidgetItem(_fmt_inr_indian(diff or 0))
+            d_it.setForeground(QColor("#2ecc71" if abs(diff or 0) < 0.01 else "#38bdf8" if (diff or 0) > 0 else "#f87171"))
+            self.hist_table.setItem(i, 5, d_it)
+            self.hist_table.setItem(i, 6, QTableWidgetItem(str(notes or "")))
+
+    def _delete_log(self):
+        r = self.hist_table.currentRow()
+        if r < 0:
+            return
+        rid = int(self.hist_table.item(r, 0).text())
+        self.db._execute("DELETE FROM cash_denomination_logs WHERE id = ?", (rid,))
+        self._refresh_history()
+
+
+# -------------------- 3. CHECKBOOK & CHEQUE LEAF REGISTER --------------------
+
+class ChequeRegisterDialog(QDialog):
+    """Manage checkbooks, remaining leaves, issued cheques, clearances, and stop-payment requests."""
+
+    LEAF_STATUSES = ["Issued", "Cleared", "Bounced", "Cancelled", "Stop Payment"]
+
+    def __init__(self, db, parent=None):
+        super().__init__(parent)
+        self.db = db
+        self.setWindowTitle(_t("📝 Checkbook & Cheque Leaf Register"))
+        self.resize(1040, 640)
+        self.setMinimumSize(860, 520)
+        self.setStyleSheet(_SUITE_DARK_SS)
+        self._build_ui()
+        self.refresh()
+
+    def _build_ui(self):
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(18, 16, 18, 16)
+        lay.setSpacing(10)
+
+        hdr = QLabel(_t("📝 Checkbook & Cheque Leaf Register"))
+        hdr.setStyleSheet("font-size: 20px; font-weight: 800; color: #38bdf8;")
+        lay.addWidget(hdr)
+
+        kr = QHBoxLayout()
+        kr.setSpacing(10)
+        c1, self.k_rem = _suite_kpi_card("REMAINING LEAVES", "0", "#38bdf8")
+        c2, self.k_iss = _suite_kpi_card("ISSUED (PENDING)", "0", "#f59e0b")
+        c3, self.k_clr = _suite_kpi_card("CLEARED", "0", "#2ecc71")
+        c4, self.k_stop = _suite_kpi_card("STOP / BOUNCED", "0", "#f87171")
+        for c in (c1, c2, c3, c4):
+            kr.addWidget(c, 1)
+        lay.addLayout(kr)
+
+        tabs = QTabWidget()
+
+        # Tab 1: Leaves Register
+        t_leaves = QWidget()
+        tl = QVBoxLayout(t_leaves)
+        tl.setContentsMargins(10, 10, 10, 10)
+        bar = QHBoxLayout()
+        self.cb_filter = QComboBox()
+        self.cb_filter.currentIndexChanged.connect(self._refresh_leaves)
+        self.status_filter = QComboBox()
+        self.status_filter.addItems(["All"] + self.LEAF_STATUSES)
+        self.status_filter.currentTextChanged.connect(self._refresh_leaves)
+        self.search_leaf = QLineEdit()
+        self.search_leaf.setPlaceholderText(_t("Search cheque #, payee, notes..."))
+        self.search_leaf.setClearButtonEnabled(True)
+        self.search_leaf.textChanged.connect(self._refresh_leaves)
+
+        btn_issue = QPushButton(_t("➕ Issue Cheque Leaf"))
+        btn_issue.setStyleSheet(_suite_btn_style("#0284c7", "#0369a1"))
+        btn_issue.clicked.connect(self._issue_leaf_dialog)
+
+        btn_clear = QPushButton(_t("✓ Mark Cleared"))
+        btn_clear.setStyleSheet(_suite_btn_style("#16a34a", "#15803d"))
+        btn_clear.clicked.connect(lambda: self._quick_status("Cleared"))
+
+        btn_stop = QPushButton(_t("⛔ Stop Payment"))
+        btn_stop.setStyleSheet(_suite_btn_style("#dc2626", "#b91c1c"))
+        btn_stop.clicked.connect(lambda: self._quick_status("Stop Payment"))
+
+        btn_edit_l = QPushButton(_t("Edit"))
+        btn_edit_l.setStyleSheet(_suite_btn_style("#334155", "#475569"))
+        btn_edit_l.clicked.connect(self._edit_selected_leaf)
+
+        bar.addWidget(self.cb_filter)
+        bar.addWidget(self.status_filter)
+        bar.addWidget(self.search_leaf, 1)
+        bar.addWidget(btn_issue)
+        bar.addWidget(btn_clear)
+        bar.addWidget(btn_stop)
+        bar.addWidget(btn_edit_l)
+        tl.addLayout(bar)
+
+        self.leaf_table = QTableWidget(0, 8)
+        self.leaf_table.setHorizontalHeaderLabels(["ID", "Cheque #", "Checkbook", "Issue Date", "Payee", "Amount", "Status", "Cleared Date"])
+        self.leaf_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.leaf_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.leaf_table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
+        self.leaf_table.verticalHeader().setVisible(False)
+        self.leaf_table.setColumnWidth(0, 48)
+        tl.addWidget(self.leaf_table, 1)
+        tabs.addTab(t_leaves, _t("🧾 Cheque Leaves"))
+
+        # Tab 2: Checkbooks
+        t_books = QWidget()
+        tb = QVBoxLayout(t_books)
+        tb.setContentsMargins(10, 10, 10, 10)
+        b_bar = QHBoxLayout()
+        b_bar.addStretch()
+        btn_add_b = QPushButton(_t("➕ Add Checkbook"))
+        btn_add_b.setStyleSheet(_suite_btn_style("#0284c7", "#0369a1"))
+        btn_add_b.clicked.connect(self._add_checkbook_dialog)
+        btn_del_b = QPushButton(_t("🗑️ Delete Checkbook"))
+        btn_del_b.setStyleSheet(_suite_btn_style("#dc2626", "#b91c1c"))
+        btn_del_b.clicked.connect(self._delete_checkbook)
+        b_bar.addWidget(btn_add_b)
+        b_bar.addWidget(btn_del_b)
+        tb.addLayout(b_bar)
+
+        self.book_table = QTableWidget(0, 8)
+        self.book_table.setHorizontalHeaderLabels(["ID", "Bank", "Label", "Start #", "End #", "Total", "Used", "Remaining"])
+        self.book_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.book_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.book_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        self.book_table.verticalHeader().setVisible(False)
+        self.book_table.setColumnWidth(0, 48)
+        tb.addWidget(self.book_table, 1)
+        tabs.addTab(t_books, _t("📘 Checkbooks"))
+
+        lay.addWidget(tabs, 1)
+
+    def refresh(self):
+        books = self.db._execute(
+            "SELECT id, bank_name, book_label, start_leaf, end_leaf, issued_date, status FROM checkbooks ORDER BY id DESC",
+            fetchall=True,
+        ) or []
+        used_map = {}
+        for bid, cnt in (self.db._execute("SELECT checkbook_id, COUNT(*) FROM cheque_leaves GROUP BY checkbook_id", fetchall=True) or []):
+            used_map[bid] = cnt
+
+        cur_cb = self.cb_filter.currentData()
+        self.cb_filter.blockSignals(True)
+        self.cb_filter.clear()
+        self.cb_filter.addItem(_t("All Checkbooks"), None)
+        total_rem = 0
+        self.book_table.setRowCount(len(books))
+        for i, (bid, bank, lbl, start_l, end_l, _idt, _st) in enumerate(books):
+            tot = max(0, int(end_l) - int(start_l) + 1)
+            used = int(used_map.get(bid, 0))
+            rem = max(0, tot - used)
+            total_rem += rem
+            display = f"{bank or ''} — {lbl or f'Book #{bid}'}"
+            self.cb_filter.addItem(display, bid)
+            for c, val in enumerate([str(bid), str(bank or ""), str(lbl or ""), str(start_l), str(end_l), str(tot), str(used), str(rem)]):
+                it = QTableWidgetItem(val)
+                if c == 7:
+                    it.setForeground(QColor("#f87171" if rem <= 3 else "#4ade80"))
+                self.book_table.setItem(i, c, it)
+        if cur_cb is not None:
+            idx = self.cb_filter.findData(cur_cb)
+            if idx >= 0:
+                self.cb_filter.setCurrentIndex(idx)
+        self.cb_filter.blockSignals(False)
+
+        self.k_rem.setText(str(total_rem))
+        self._refresh_leaves()
+
+    def _refresh_leaves(self):
+        all_leaves = self.db._execute(
+            """SELECT l.id, l.cheque_number, COALESCE(b.book_label, b.bank_name, ''), l.issue_date,
+                      l.payee, l.amount, l.status, l.cleared_date, l.checkbook_id, l.notes
+               FROM cheque_leaves l
+               LEFT JOIN checkbooks b ON b.id = l.checkbook_id
+               ORDER BY l.issue_date DESC, l.cheque_number DESC""",
+            fetchall=True,
+        ) or []
+        cnt_iss = sum(1 for r in all_leaves if r[6] == "Issued")
+        cnt_clr = sum(1 for r in all_leaves if r[6] == "Cleared")
+        cnt_stop = sum(1 for r in all_leaves if r[6] in ("Stop Payment", "Bounced"))
+        self.k_iss.setText(str(cnt_iss))
+        self.k_clr.setText(str(cnt_clr))
+        self.k_stop.setText(str(cnt_stop))
+
+        bid_f = self.cb_filter.currentData()
+        st_f = self.status_filter.currentText()
+        q = (self.search_leaf.text() or "").strip().lower()
+
+        shown = [
+            r for r in all_leaves
+            if (bid_f is None or r[8] == bid_f)
+            and (st_f == "All" or r[6] == st_f)
+            and (not q or q in f"{r[1]} {r[2]} {r[4]} {r[9]}".lower())
+        ]
+        self.leaf_table.setRowCount(len(shown))
+        color_map = {"Issued": "#fbbf24", "Cleared": "#4ade80", "Bounced": "#f87171", "Stop Payment": "#f87171", "Cancelled": "#94a3b8"}
+        for i, r in enumerate(shown):
+            self.leaf_table.setItem(i, 0, QTableWidgetItem(str(r[0])))
+            self.leaf_table.setItem(i, 1, QTableWidgetItem(str(r[1])))
+            self.leaf_table.setItem(i, 2, QTableWidgetItem(str(r[2])))
+            self.leaf_table.setItem(i, 3, QTableWidgetItem(str(r[3] or "")))
+            self.leaf_table.setItem(i, 4, QTableWidgetItem(str(r[4] or "")))
+            self.leaf_table.setItem(i, 5, QTableWidgetItem(_fmt_inr_indian(r[5] or 0)))
+            st_it = QTableWidgetItem(str(r[6] or ""))
+            st_it.setForeground(QColor(color_map.get(r[6], "#e2e8f0")))
+            self.leaf_table.setItem(i, 6, st_it)
+            self.leaf_table.setItem(i, 7, QTableWidgetItem(str(r[7] or "")))
+
+    def _add_checkbook_dialog(self):
+        dlg = QDialog(self)
+        dlg.setWindowTitle(_t("Add Checkbook"))
+        dlg.setStyleSheet(_SUITE_DARK_SS)
+        form = QGridLayout(dlg)
+        bank_inp = QLineEdit(); bank_inp.setPlaceholderText("e.g., HDFC Bank")
+        lbl_inp = QLineEdit(); lbl_inp.setPlaceholderText("e.g., Savings 2026 Book")
+        s_spin = QSpinBox(); s_spin.setRange(1, 99999999); s_spin.setValue(100001)
+        e_spin = QSpinBox(); e_spin.setRange(1, 99999999); e_spin.setValue(100025)
+        dt = QDateEdit(QDate.currentDate()); dt.setCalendarPopup(True); dt.setDisplayFormat("yyyy-MM-dd")
+        for r, (lab, w) in enumerate([("Bank Name:", bank_inp), ("Book Label:", lbl_inp), ("Start Leaf #:", s_spin), ("End Leaf #:", e_spin), ("Issued Date:", dt)]):
+            form.addWidget(QLabel(_t(lab)), r, 0)
+            form.addWidget(w, r, 1)
+        btn = QPushButton(_t("Save Checkbook"))
+        btn.setStyleSheet(_suite_btn_style("#16a34a", "#15803d"))
+        btn.clicked.connect(dlg.accept)
+        form.addWidget(btn, 5, 0, 1, 2)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            if e_spin.value() < s_spin.value():
+                QMessageBox.warning(self, _t("Invalid Range"), _t("End leaf number must be >= Start leaf number."))
+                return
+            self.db._execute(
+                "INSERT INTO checkbooks (bank_name, book_label, start_leaf, end_leaf, issued_date, status, created_at) VALUES (?, ?, ?, ?, ?, 'Active', ?)",
+                (bank_inp.text().strip(), lbl_inp.text().strip(), s_spin.value(), e_spin.value(), dt.date().toString("yyyy-MM-dd"), datetime.datetime.now().isoformat(timespec="seconds")),
+            )
+            self.refresh()
+
+    def _delete_checkbook(self):
+        r = self.book_table.currentRow()
+        if r < 0:
+            return
+        bid = int(self.book_table.item(r, 0).text())
+        if QMessageBox.question(self, _t("Delete Checkbook"), _t("Delete this checkbook and all its leaf records?")) != QMessageBox.StandardButton.Yes:
+            return
+        self.db._execute("DELETE FROM cheque_leaves WHERE checkbook_id = ?", (bid,))
+        self.db._execute("DELETE FROM checkbooks WHERE id = ?", (bid,))
+        self.refresh()
+
+    def _issue_leaf_dialog(self, existing=None):
+        books = self.db._execute("SELECT id, bank_name, book_label, start_leaf, end_leaf FROM checkbooks ORDER BY id DESC", fetchall=True) or []
+        if not books:
+            QMessageBox.information(self, _t("Add Checkbook First"), _t("Please add a checkbook in the Checkbooks tab first."))
+            return
+        dlg = QDialog(self)
+        dlg.setWindowTitle(_t("Edit Cheque Leaf" if existing else "Issue Cheque Leaf"))
+        dlg.setStyleSheet(_SUITE_DARK_SS)
+        form = QGridLayout(dlg)
+
+        cb_combo = QComboBox()
+        for bid, bank, lbl, s_l, e_l in books:
+            cb_combo.addItem(f"{bank} — {lbl} ({s_l}-{e_l})", (bid, s_l, e_l))
+        # Suggest next unused cheque number
+        def _next_leaf():
+            bid, s_l, e_l = cb_combo.currentData()
+            used = {r[0] for r in (self.db._execute("SELECT cheque_number FROM cheque_leaves WHERE checkbook_id = ?", (bid,), fetchall=True) or [])}
+            for num in range(int(s_l), int(e_l) + 1):
+                if num not in used:
+                    return num
+            return int(e_l)
+
+        num_spin = QSpinBox(); num_spin.setRange(1, 99999999)
+        num_spin.setValue(int(existing[1]) if existing else _next_leaf())
+        cb_combo.currentIndexChanged.connect(lambda: None if existing else num_spin.setValue(_next_leaf()))
+
+        issue_dt = QDateEdit(QDate.currentDate()); issue_dt.setCalendarPopup(True); issue_dt.setDisplayFormat("yyyy-MM-dd")
+        payee_inp = QLineEdit()
+        amt_spin = QDoubleSpinBox(); amt_spin.setRange(0, 1e10); amt_spin.setDecimals(2)
+        st_combo = QComboBox(); st_combo.addItems(self.LEAF_STATUSES)
+        notes_inp = QLineEdit()
+
+        if existing:
+            idx = next((i for i, b in enumerate(books) if b[0] == existing[8]), 0)
+            cb_combo.setCurrentIndex(idx)
+            if existing[3]:
+                qd = QDate.fromString(existing[3], "yyyy-MM-dd")
+                if qd.isValid():
+                    issue_dt.setDate(qd)
+            payee_inp.setText(str(existing[4] or ""))
+            amt_spin.setValue(float(existing[5] or 0.0))
+            st_combo.setCurrentText(str(existing[6] or "Issued"))
+            notes_inp.setText(str(existing[9] or ""))
+
+        for r, (lab, w) in enumerate([("Checkbook:", cb_combo), ("Cheque Number:", num_spin), ("Issue Date:", issue_dt), ("Payee:", payee_inp), ("Amount (₹):", amt_spin), ("Status:", st_combo), ("Notes:", notes_inp)]):
+            form.addWidget(QLabel(_t(lab)), r, 0)
+            form.addWidget(w, r, 1)
+        btn = QPushButton(_t("Save Cheque"))
+        btn.setStyleSheet(_suite_btn_style("#16a34a", "#15803d"))
+        btn.clicked.connect(dlg.accept)
+        form.addWidget(btn, 7, 0, 1, 2)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            bid = cb_combo.currentData()[0]
+            now_s = datetime.datetime.now().isoformat(timespec="seconds")
+            cl_dt = issue_dt.date().toString("yyyy-MM-dd") if st_combo.currentText() == "Cleared" else ""
+            if existing:
+                self.db._execute(
+                    """UPDATE cheque_leaves SET checkbook_id=?, cheque_number=?, issue_date=?, payee=?, amount=?, status=?, cleared_date=?, notes=?, updated_at=?
+                       WHERE id=?""",
+                    (bid, num_spin.value(), issue_dt.date().toString("yyyy-MM-dd"), payee_inp.text().strip(), amt_spin.value(), st_combo.currentText(), cl_dt or existing[7] or "", notes_inp.text().strip(), now_s, existing[0]),
+                )
+            else:
+                self.db._execute(
+                    """INSERT INTO cheque_leaves (checkbook_id, cheque_number, issue_date, payee, amount, status, cleared_date, notes, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (bid, num_spin.value(), issue_dt.date().toString("yyyy-MM-dd"), payee_inp.text().strip(), amt_spin.value(), st_combo.currentText(), cl_dt, notes_inp.text().strip(), now_s),
+                )
+            self.refresh()
+
+    def _edit_selected_leaf(self):
+        r = self.leaf_table.currentRow()
+        if r < 0:
+            return
+        lid = int(self.leaf_table.item(r, 0).text())
+        row = self.db._execute(
+            """SELECT l.id, l.cheque_number, '', l.issue_date, l.payee, l.amount, l.status, l.cleared_date, l.checkbook_id, l.notes
+               FROM cheque_leaves l WHERE l.id = ?""",
+            (lid,), fetchone=True,
+        )
+        if row:
+            self._issue_leaf_dialog(existing=row)
+
+    def _quick_status(self, new_status):
+        r = self.leaf_table.currentRow()
+        if r < 0:
+            return
+        lid = int(self.leaf_table.item(r, 0).text())
+        cl_dt = datetime.date.today().isoformat() if new_status == "Cleared" else ""
+        self.db._execute(
+            "UPDATE cheque_leaves SET status=?, cleared_date=CASE WHEN ?!='' THEN ? ELSE cleared_date END, updated_at=? WHERE id=?",
+            (new_status, cl_dt, cl_dt, datetime.datetime.now().isoformat(timespec="seconds"), lid),
+        )
+        self.refresh()
+
+
+# -------------------- 4. CREDIT CARD STATEMENT CYCLE MANAGER --------------------
+
+class CreditCardCycleDialog(QDialog):
+    """Stores statement generation day, grace period, due date, limit, and payment status per card."""
+
+    def __init__(self, db, parent=None):
+        super().__init__(parent)
+        self.db = db
+        self.setWindowTitle(_t("💳 Credit Card Statement Cycle Manager"))
+        self.resize(1040, 620)
+        self.setMinimumSize(860, 500)
+        self.setStyleSheet(_SUITE_DARK_SS)
+        self._build_ui()
+        self.refresh()
+
+    @staticmethod
+    def compute_cycle_dates(statement_day=1, grace_days=20, due_day_override=0, ref_date=None):
+        """Return last/next statement dates, next payment due date, and days remaining."""
+        today = ref_date or datetime.date.today()
+        sday = max(1, min(31, int(statement_day)))
+
+        def _clamped(year, month, day):
+            last_d = calendar.monthrange(year, month)[1]
+            return datetime.date(year, month, min(day, last_d))
+
+        cur_stmt = _clamped(today.year, today.month, sday)
+        if cur_stmt <= today:
+            last_stmt = cur_stmt
+            ny, nm = (today.year + 1, 1) if today.month == 12 else (today.year, today.month + 1)
+            next_stmt = _clamped(ny, nm, sday)
+        else:
+            next_stmt = cur_stmt
+            py, pm = (today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1)
+            last_stmt = _clamped(py, pm, sday)
+
+        if int(due_day_override or 0) > 0:
+            dd = max(1, min(31, int(due_day_override)))
+            due = _clamped(last_stmt.year, last_stmt.month, dd)
+            if due < last_stmt:
+                ny, nm = (last_stmt.year + 1, 1) if last_stmt.month == 12 else (last_stmt.year, last_stmt.month + 1)
+                due = _clamped(ny, nm, dd)
+            if due < today:
+                due_n = _clamped(next_stmt.year, next_stmt.month, dd)
+                if due_n < next_stmt:
+                    ny, nm = (next_stmt.year + 1, 1) if next_stmt.month == 12 else (next_stmt.year, next_stmt.month + 1)
+                    due_n = _clamped(ny, nm, dd)
+                due = due_n
+        else:
+            due = last_stmt + datetime.timedelta(days=max(1, int(grace_days)))
+            if due < today:
+                due = next_stmt + datetime.timedelta(days=max(1, int(grace_days)))
+
+        return {
+            "last_statement_date": last_stmt,
+            "next_statement_date": next_stmt,
+            "next_due_date": due,
+            "days_to_due": (due - today).days,
+            "days_to_statement": (next_stmt - today).days,
+        }
+
+    def _build_ui(self):
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(18, 16, 18, 16)
+        lay.setSpacing(10)
+
+        hdr = QLabel(_t("💳 Credit Card Statement Cycle & Due Date Manager"))
+        hdr.setStyleSheet("font-size: 20px; font-weight: 800; color: #f59e0b;")
+        lay.addWidget(hdr)
+
+        kr = QHBoxLayout(); kr.setSpacing(10)
+        c1, self.k_due = _suite_kpi_card("TOTAL UNPAID DUE", "₹ 0", "#f87171")
+        c2, self.k_lim = _suite_kpi_card("TOTAL CREDIT LIMIT", "₹ 0", "#38bdf8")
+        c3, self.k_util = _suite_kpi_card("AVG UTILIZATION", "0.0%", "#f59e0b")
+        c4, self.k_next = _suite_kpi_card("NEXT DUE IN", "-", "#2ecc71")
+        for c in (c1, c2, c3, c4):
+            kr.addWidget(c, 1)
+        lay.addLayout(kr)
+
+        bar = QHBoxLayout()
+        bar.addStretch()
+        btn_add = QPushButton(_t("➕ Add Card Cycle"))
+        btn_add.setStyleSheet(_suite_btn_style("#0284c7", "#0369a1"))
+        btn_add.clicked.connect(lambda: self._card_dialog(None))
+        btn_edit = QPushButton(_t("Edit Selected"))
+        btn_edit.setStyleSheet(_suite_btn_style("#334155", "#475569"))
+        btn_edit.clicked.connect(self._edit_selected)
+        btn_paid = QPushButton(_t("✓ Mark Paid"))
+        btn_paid.setStyleSheet(_suite_btn_style("#16a34a", "#15803d"))
+        btn_paid.clicked.connect(self._mark_paid)
+        btn_del = QPushButton(_t("🗑️ Delete"))
+        btn_del.setStyleSheet(_suite_btn_style("#dc2626", "#b91c1c"))
+        btn_del.clicked.connect(self._delete_selected)
+        for b in (btn_add, btn_edit, btn_paid, btn_del):
+            bar.addWidget(b)
+        lay.addLayout(bar)
+
+        self.table = QTableWidget(0, 9)
+        self.table.setHorizontalHeaderLabels(["ID", "Card Name", "Stmt Day", "Grace", "Next Stmt", "Next Due", "Limit / Util", "Stmt Due", "Status"])
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setColumnWidth(0, 48)
+        self.table.setColumnWidth(5, 138)
+        self.table.setColumnWidth(6, 120)
+        lay.addWidget(self.table, 1)
+
+    def refresh(self):
+        rows = self.db._execute(
+            """SELECT id, account_id, card_name, statement_day, grace_days, due_day_override,
+                      credit_limit, statement_amount, minimum_due, paid_status, autopay_enabled, notes
+               FROM credit_card_cycles ORDER BY statement_day ASC, card_name ASC""",
+            fetchall=True,
+        ) or []
+        tot_unpaid, tot_lim = 0.0, 0.0
+        min_days = None
+        self.table.setRowCount(len(rows))
+        for i, r in enumerate(rows):
+            cid, _aid, name, sday, gdays, dd_ov, clim, samt, _mdue, pstat, autop, _notes = r
+            info = self.compute_cycle_dates(sday, gdays, dd_ov)
+            util = (float(samt or 0) / float(clim) * 100.0) if (clim or 0) > 0 else 0.0
+            tot_lim += float(clim or 0)
+            if pstat != "Paid":
+                tot_unpaid += float(samt or 0)
+                if min_days is None or info["days_to_due"] < min_days:
+                    min_days = info["days_to_due"]
+
+            self.table.setItem(i, 0, QTableWidgetItem(str(cid)))
+            self.table.setItem(i, 1, QTableWidgetItem(f"{name}" + (" [AutoPay]" if autop else "")))
+            self.table.setItem(i, 2, QTableWidgetItem(f"Day {sday}"))
+            self.table.setItem(i, 3, QTableWidgetItem(f"{gdays}d" if not dd_ov else f"Day {dd_ov}"))
+            self.table.setItem(i, 4, QTableWidgetItem(info["next_statement_date"].isoformat()))
+            due_it = QTableWidgetItem(f"{info['next_due_date'].isoformat()} ({info['days_to_due']}d)")
+            if pstat != "Paid":
+                due_it.setForeground(QColor("#f87171" if info["days_to_due"] <= 5 else "#fbbf24" if info["days_to_due"] <= 12 else "#e2e8f0"))
+            self.table.setItem(i, 5, due_it)
+            util_it = QTableWidgetItem(f"{_fmt_inr_compact(clim or 0)} ({util:.0f}%)")
+            util_it.setForeground(QColor("#f87171" if util >= 30 else "#4ade80"))
+            self.table.setItem(i, 6, util_it)
+            self.table.setItem(i, 7, QTableWidgetItem(_fmt_inr_indian(samt or 0)))
+            st_it = QTableWidgetItem(str(pstat or "Unpaid"))
+            st_it.setForeground(QColor("#4ade80" if pstat == "Paid" else "#fbbf24"))
+            self.table.setItem(i, 8, st_it)
+
+        self.k_due.setText(_fmt_inr_indian(tot_unpaid))
+        self.k_lim.setText(_fmt_inr_compact(tot_lim))
+        avg_u = (tot_unpaid / tot_lim * 100.0) if tot_lim > 0 else 0.0
+        self.k_util.setText(f"{avg_u:.1f}%")
+        self.k_next.setText(f"{min_days} days" if min_days is not None else "All Paid")
+
+    def _card_dialog(self, existing):
+        dlg = QDialog(self)
+        dlg.setWindowTitle(_t("Edit Card Cycle" if existing else "Add Credit Card Cycle"))
+        dlg.setStyleSheet(_SUITE_DARK_SS)
+        form = QGridLayout(dlg)
+
+        name_inp = QLineEdit(); name_inp.setPlaceholderText("e.g., HDFC Regalia / ICICI Amazon")
+        sday_sp = QSpinBox(); sday_sp.setRange(1, 31); sday_sp.setValue(15)
+        grace_sp = QSpinBox(); grace_sp.setRange(1, 60); grace_sp.setValue(20)
+        dd_ov_sp = QSpinBox(); dd_ov_sp.setRange(0, 31); dd_ov_sp.setValue(0); dd_ov_sp.setSpecialValueText("Auto (Stmt + Grace)")
+        lim_sp = QDoubleSpinBox(); lim_sp.setRange(0, 1e9); lim_sp.setDecimals(0); lim_sp.setValue(200000)
+        amt_sp = QDoubleSpinBox(); amt_sp.setRange(0, 1e9); amt_sp.setDecimals(2)
+        min_sp = QDoubleSpinBox(); min_sp.setRange(0, 1e9); min_sp.setDecimals(2)
+        st_combo = QComboBox(); st_combo.addItems(["Unpaid", "Partial", "Paid"])
+        auto_chk = QCheckBox(_t("AutoPay enabled for full amount"))
+        notes_inp = QLineEdit()
+
+        if existing:
+            name_inp.setText(str(existing[2] or ""))
+            sday_sp.setValue(int(existing[3] or 1))
+            grace_sp.setValue(int(existing[4] or 20))
+            dd_ov_sp.setValue(int(existing[5] or 0))
+            lim_sp.setValue(float(existing[6] or 0))
+            amt_sp.setValue(float(existing[7] or 0))
+            min_sp.setValue(float(existing[8] or 0))
+            st_combo.setCurrentText(str(existing[9] or "Unpaid"))
+            auto_chk.setChecked(bool(existing[10]))
+            notes_inp.setText(str(existing[11] or ""))
+
+        fields = [
+            ("Card Name:", name_inp), ("Statement Day (1-31):", sday_sp), ("Grace Period (Days):", grace_sp),
+            ("Due Day Override:", dd_ov_sp), ("Credit Limit (₹):", lim_sp), ("Statement Due (₹):", amt_sp),
+            ("Minimum Due (₹):", min_sp), ("Status:", st_combo), ("", auto_chk), ("Notes:", notes_inp),
+        ]
+        for r, (lab, w) in enumerate(fields):
+            form.addWidget(QLabel(_t(lab)), r, 0)
+            form.addWidget(w, r, 1)
+        btn = QPushButton(_t("Save Cycle"))
+        btn.setStyleSheet(_suite_btn_style("#16a34a", "#15803d"))
+        btn.clicked.connect(dlg.accept)
+        form.addWidget(btn, len(fields), 0, 1, 2)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            if not name_inp.text().strip():
+                return
+            info = self.compute_cycle_dates(sday_sp.value(), grace_sp.value(), dd_ov_sp.value())
+            now_s = datetime.datetime.now().isoformat(timespec="seconds")
+            if existing:
+                self.db._execute(
+                    """UPDATE credit_card_cycles SET card_name=?, statement_day=?, grace_days=?, due_day_override=?,
+                       credit_limit=?, statement_amount=?, minimum_due=?, last_statement_date=?, paid_status=?, autopay_enabled=?, notes=?, updated_at=?
+                       WHERE id=?""",
+                    (name_inp.text().strip(), sday_sp.value(), grace_sp.value(), dd_ov_sp.value(), lim_sp.value(), amt_sp.value(), min_sp.value(), info["last_statement_date"].isoformat(), st_combo.currentText(), int(auto_chk.isChecked()), notes_inp.text().strip(), now_s, existing[0]),
+                )
+            else:
+                self.db._execute(
+                    """INSERT INTO credit_card_cycles (card_name, statement_day, grace_days, due_day_override,
+                       credit_limit, statement_amount, minimum_due, last_statement_date, paid_status, autopay_enabled, notes, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (name_inp.text().strip(), sday_sp.value(), grace_sp.value(), dd_ov_sp.value(), lim_sp.value(), amt_sp.value(), min_sp.value(), info["last_statement_date"].isoformat(), st_combo.currentText(), int(auto_chk.isChecked()), notes_inp.text().strip(), now_s),
+                )
+            self.refresh()
+
+    def _edit_selected(self):
+        r = self.table.currentRow()
+        if r < 0:
+            return
+        cid = int(self.table.item(r, 0).text())
+        row = self.db._execute(
+            """SELECT id, account_id, card_name, statement_day, grace_days, due_day_override,
+                      credit_limit, statement_amount, minimum_due, paid_status, autopay_enabled, notes
+               FROM credit_card_cycles WHERE id=?""",
+            (cid,), fetchone=True,
+        )
+        if row:
+            self._card_dialog(row)
+
+    def _mark_paid(self):
+        r = self.table.currentRow()
+        if r < 0:
+            return
+        cid = int(self.table.item(r, 0).text())
+        self.db._execute("UPDATE credit_card_cycles SET paid_status='Paid', updated_at=? WHERE id=?", (datetime.datetime.now().isoformat(timespec="seconds"), cid))
+        self.refresh()
+
+    def _delete_selected(self):
+        r = self.table.currentRow()
+        if r < 0:
+            return
+        cid = int(self.table.item(r, 0).text())
+        self.db._execute("DELETE FROM credit_card_cycles WHERE id=?", (cid,))
+        self.refresh()
+
+
+# -------------------- 5. FASTAG BALANCE & TOLL PASS LOG --------------------
+
+class FASTagManagerDialog(QDialog):
+    """Track FASTag vehicle wallet balances, monthly plaza passes, tolls, and double-deduction claims."""
+
+    TXN_TYPES = ["Toll Debit", "Recharge", "Double-Deduction Claim", "Refund"]
+    CLAIM_STATUSES = ["N/A", "Open", "In Review", "Refunded", "Rejected"]
+
+    def __init__(self, db, parent=None):
+        super().__init__(parent)
+        self.db = db
+        self.setWindowTitle(_t("🛣️ FASTag Balance, Toll Pass & Claim Log"))
+        self.resize(1040, 650)
+        self.setMinimumSize(860, 520)
+        self.setStyleSheet(_SUITE_DARK_SS)
+        self._build_ui()
+        self.refresh()
+
+    def _build_ui(self):
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(18, 16, 18, 16)
+        lay.setSpacing(10)
+
+        hdr = QLabel(_t("🛣️ FASTag Wallet Balance, Monthly Passes & Double-Deduction Claims"))
+        hdr.setStyleSheet("font-size: 20px; font-weight: 800; color: #38bdf8;")
+        lay.addWidget(hdr)
+
+        kr = QHBoxLayout(); kr.setSpacing(10)
+        c1, self.k_bal = _suite_kpi_card("TOTAL FASTAG BALANCE", "₹ 0", "#2ecc71")
+        c2, self.k_low = _suite_kpi_card("LOW BALANCE TAGS", "0", "#f59e0b")
+        c3, self.k_pass = _suite_kpi_card("PASSES EXPIRING (≤7d)", "0", "#38bdf8")
+        c4, self.k_claim = _suite_kpi_card("OPEN DISPUTE CLAIMS", "₹ 0", "#f87171")
+        for c in (c1, c2, c3, c4):
+            kr.addWidget(c, 1)
+        lay.addLayout(kr)
+
+        tabs = QTabWidget()
+
+        # Tab 1: Vehicles / Tags
+        t1 = QWidget(); l1 = QVBoxLayout(t1); l1.setContentsMargins(10, 10, 10, 10)
+        b1 = QHBoxLayout(); b1.addStretch()
+        btn_add_v = QPushButton(_t("➕ Add FASTag Vehicle"))
+        btn_add_v.setStyleSheet(_suite_btn_style("#0284c7", "#0369a1"))
+        btn_add_v.clicked.connect(lambda: self._vehicle_dialog(None))
+        btn_ed_v = QPushButton(_t("Edit"))
+        btn_ed_v.setStyleSheet(_suite_btn_style("#334155", "#475569"))
+        btn_ed_v.clicked.connect(self._edit_vehicle)
+        btn_del_v = QPushButton(_t("🗑️ Delete"))
+        btn_del_v.setStyleSheet(_suite_btn_style("#dc2626", "#b91c1c"))
+        btn_del_v.clicked.connect(self._delete_vehicle)
+        for b in (btn_add_v, btn_ed_v, btn_del_v):
+            b1.addWidget(b)
+        l1.addLayout(b1)
+
+        self.veh_table = QTableWidget(0, 7)
+        self.veh_table.setHorizontalHeaderLabels(["ID", "Vehicle #", "Label", "Issuer Bank", "Balance", "Monthly Pass Plaza", "Pass Expiry"])
+        self.veh_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.veh_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.veh_table.horizontalHeader().setSectionResizeMode(5, QHeaderView.ResizeMode.Stretch)
+        self.veh_table.verticalHeader().setVisible(False)
+        self.veh_table.setColumnWidth(0, 48)
+        self.veh_table.setColumnWidth(6, 136)
+        l1.addWidget(self.veh_table, 1)
+        tabs.addTab(t1, _t("🚗 FASTag Wallets & Passes").replace("&", "&&"))
+
+        # Tab 2: Toll / Recharge / Claims Log
+        t2 = QWidget(); l2 = QVBoxLayout(t2); l2.setContentsMargins(10, 10, 10, 10)
+        b2 = QHBoxLayout()
+        self.log_type_filter = QComboBox()
+        self.log_type_filter.addItems(["All"] + self.TXN_TYPES)
+        self.log_type_filter.currentTextChanged.connect(self._refresh_logs)
+        b2.addWidget(self.log_type_filter)
+        b2.addStretch()
+        btn_log = QPushButton(_t("➕ Log Toll / Recharge / Claim"))
+        btn_log.setStyleSheet(_suite_btn_style("#0284c7", "#0369a1"))
+        btn_log.clicked.connect(self._add_log_dialog)
+        btn_ref = QPushButton(_t("✓ Mark Claim Refunded"))
+        btn_ref.setStyleSheet(_suite_btn_style("#16a34a", "#15803d"))
+        btn_ref.clicked.connect(self._mark_claim_refunded)
+        b2.addWidget(btn_log); b2.addWidget(btn_ref)
+        l2.addLayout(b2)
+
+        self.log_table = QTableWidget(0, 8)
+        self.log_table.setHorizontalHeaderLabels(["ID", "Date", "Vehicle", "Type", "Toll Plaza", "Amount", "Claim Status", "Claim Ref"])
+        self.log_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.log_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.log_table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
+        self.log_table.verticalHeader().setVisible(False)
+        self.log_table.setColumnWidth(0, 48)
+        l2.addWidget(self.log_table, 1)
+        tabs.addTab(t2, _t("📋 Tolls, Recharges & Claims").replace("&", "&&"))
+
+        lay.addWidget(tabs, 1)
+
+    def refresh(self):
+        tags = self.db._execute(
+            """SELECT id, vehicle_number, vehicle_label, tag_id, bank_issuer, current_balance,
+                      low_balance_threshold, monthly_pass_plaza, monthly_pass_expiry, notes
+               FROM fastag_accounts ORDER BY vehicle_number ASC""",
+            fetchall=True,
+        ) or []
+        today = datetime.date.today()
+        tot_bal, low_cnt, exp_cnt = 0.0, 0, 0
+        self.veh_table.setRowCount(len(tags))
+        for i, r in enumerate(tags):
+            tid, vno, vlab, _tag, bank, bal, thr, plaza, pexp, _n = r
+            bal_f = float(bal or 0)
+            tot_bal += bal_f
+            if bal_f < float(thr or 500):
+                low_cnt += 1
+            exp_days = None
+            if pexp:
+                try:
+                    exp_days = (datetime.date.fromisoformat(pexp) - today).days
+                    if exp_days <= 7:
+                        exp_cnt += 1
+                except Exception:
+                    pass
+            self.veh_table.setItem(i, 0, QTableWidgetItem(str(tid)))
+            self.veh_table.setItem(i, 1, QTableWidgetItem(str(vno)))
+            self.veh_table.setItem(i, 2, QTableWidgetItem(str(vlab or "")))
+            self.veh_table.setItem(i, 3, QTableWidgetItem(str(bank or "")))
+            bi = QTableWidgetItem(_fmt_inr_indian(bal_f))
+            bi.setForeground(QColor("#f87171" if bal_f < float(thr or 500) else "#4ade80"))
+            self.veh_table.setItem(i, 4, bi)
+            self.veh_table.setItem(i, 5, QTableWidgetItem(str(plaza or "")))
+            pi = QTableWidgetItem(f"{pexp} ({exp_days}d)" if (pexp and exp_days is not None) else str(pexp or "—"))
+            if exp_days is not None and exp_days <= 7:
+                pi.setForeground(QColor("#f87171" if exp_days < 0 else "#fbbf24"))
+            self.veh_table.setItem(i, 6, pi)
+
+        self.k_bal.setText(_fmt_inr_indian(tot_bal))
+        self.k_low.setText(str(low_cnt))
+        self.k_pass.setText(str(exp_cnt))
+        self._refresh_logs()
+
+    def _refresh_logs(self):
+        all_logs = self.db._execute(
+            """SELECT l.id, l.log_date, COALESCE(f.vehicle_number, ''), l.txn_type, l.plaza_name,
+                      l.amount, l.claim_status, l.claim_ref, l.fastag_id
+               FROM fastag_logs l
+               LEFT JOIN fastag_accounts f ON f.id = l.fastag_id
+               ORDER BY l.log_date DESC, l.id DESC""",
+            fetchall=True,
+        ) or []
+        open_claims = sum(float(r[5] or 0) for r in all_logs if r[3] == "Double-Deduction Claim" and r[6] in ("Open", "In Review"))
+        self.k_claim.setText(_fmt_inr_indian(open_claims))
+
+        tf = self.log_type_filter.currentText()
+        shown = [r for r in all_logs if tf == "All" or r[3] == tf]
+        self.log_table.setRowCount(len(shown))
+        for i, r in enumerate(shown):
+            self.log_table.setItem(i, 0, QTableWidgetItem(str(r[0])))
+            self.log_table.setItem(i, 1, QTableWidgetItem(str(r[1] or "")))
+            self.log_table.setItem(i, 2, QTableWidgetItem(str(r[2])))
+            self.log_table.setItem(i, 3, QTableWidgetItem(str(r[3])))
+            self.log_table.setItem(i, 4, QTableWidgetItem(str(r[4] or "")))
+            self.log_table.setItem(i, 5, QTableWidgetItem(_fmt_inr_indian(r[5] or 0)))
+            cs = QTableWidgetItem(str(r[6] or "N/A"))
+            if r[6] in ("Open", "In Review"):
+                cs.setForeground(QColor("#fbbf24"))
+            elif r[6] == "Refunded":
+                cs.setForeground(QColor("#4ade80"))
+            self.log_table.setItem(i, 6, cs)
+            self.log_table.setItem(i, 7, QTableWidgetItem(str(r[7] or "")))
+
+    def _vehicle_dialog(self, existing):
+        dlg = QDialog(self); dlg.setWindowTitle(_t("Edit FASTag" if existing else "Add FASTag Vehicle"))
+        dlg.setStyleSheet(_SUITE_DARK_SS); form = QGridLayout(dlg)
+        vno = QLineEdit(); vno.setPlaceholderText("e.g., TN 58 AB 1234")
+        vlab = QLineEdit(); vlab.setPlaceholderText("e.g., Family SUV")
+        tag_id = QLineEdit()
+        bank = QLineEdit(); bank.setPlaceholderText("e.g., ICICI / Paytm / HDFC")
+        bal = QDoubleSpinBox(); bal.setRange(0, 1e6); bal.setDecimals(2); bal.setValue(1000)
+        thr = QDoubleSpinBox(); thr.setRange(0, 50000); thr.setValue(500)
+        plaza = QLineEdit(); plaza.setPlaceholderText("Optional monthly pass toll plaza")
+        pexp = QDateEdit(QDate.currentDate().addDays(30)); pexp.setCalendarPopup(True); pexp.setDisplayFormat("yyyy-MM-dd")
+        pass_chk = QCheckBox(_t("Has active monthly toll pass"))
+        if existing:
+            vno.setText(str(existing[1] or "")); vlab.setText(str(existing[2] or "")); tag_id.setText(str(existing[3] or ""))
+            bank.setText(str(existing[4] or "")); bal.setValue(float(existing[5] or 0)); thr.setValue(float(existing[6] or 500))
+            plaza.setText(str(existing[7] or ""))
+            if existing[8]:
+                qd = QDate.fromString(existing[8], "yyyy-MM-dd")
+                if qd.isValid():
+                    pexp.setDate(qd); pass_chk.setChecked(True)
+        for r, (lab, w) in enumerate([("Vehicle Number:", vno), ("Label:", vlab), ("Tag ID:", tag_id), ("Issuer Bank:", bank), ("Current Balance (₹):", bal), ("Low Alert Threshold:", thr), ("", pass_chk), ("Pass Plaza Name:", plaza), ("Pass Expiry Date:", pexp)]):
+            form.addWidget(QLabel(_t(lab)), r, 0); form.addWidget(w, r, 1)
+        btn = QPushButton(_t("Save FASTag")); btn.setStyleSheet(_suite_btn_style("#16a34a", "#15803d")); btn.clicked.connect(dlg.accept)
+        form.addWidget(btn, 9, 0, 1, 2)
+        if dlg.exec() == QDialog.DialogCode.Accepted and vno.text().strip():
+            now_s = datetime.datetime.now().isoformat(timespec="seconds")
+            exp_s = pexp.date().toString("yyyy-MM-dd") if pass_chk.isChecked() else ""
+            if existing:
+                self.db._execute(
+                    """UPDATE fastag_accounts SET vehicle_number=?, vehicle_label=?, tag_id=?, bank_issuer=?, current_balance=?,
+                       low_balance_threshold=?, monthly_pass_plaza=?, monthly_pass_expiry=?, updated_at=? WHERE id=?""",
+                    (vno.text().strip(), vlab.text().strip(), tag_id.text().strip(), bank.text().strip(), bal.value(), thr.value(), plaza.text().strip(), exp_s, now_s, existing[0]),
+                )
+            else:
+                self.db._execute(
+                    """INSERT INTO fastag_accounts (vehicle_number, vehicle_label, tag_id, bank_issuer, current_balance,
+                       low_balance_threshold, monthly_pass_plaza, monthly_pass_expiry, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (vno.text().strip(), vlab.text().strip(), tag_id.text().strip(), bank.text().strip(), bal.value(), thr.value(), plaza.text().strip(), exp_s, now_s),
+                )
+            self.refresh()
+
+    def _edit_vehicle(self):
+        r = self.veh_table.currentRow()
+        if r < 0: return
+        tid = int(self.veh_table.item(r, 0).text())
+        row = self.db._execute("SELECT id, vehicle_number, vehicle_label, tag_id, bank_issuer, current_balance, low_balance_threshold, monthly_pass_plaza, monthly_pass_expiry, notes FROM fastag_accounts WHERE id=?", (tid,), fetchone=True)
+        if row: self._vehicle_dialog(row)
+
+    def _delete_vehicle(self):
+        r = self.veh_table.currentRow()
+        if r < 0: return
+        tid = int(self.veh_table.item(r, 0).text())
+        if QMessageBox.question(self, _t("Delete FASTag"), _t("Delete this FASTag vehicle and its logs?")) == QMessageBox.StandardButton.Yes:
+            self.db._execute("DELETE FROM fastag_logs WHERE fastag_id=?", (tid,))
+            self.db._execute("DELETE FROM fastag_accounts WHERE id=?", (tid,))
+            self.refresh()
+
+    def _add_log_dialog(self):
+        tags = self.db._execute("SELECT id, vehicle_number, vehicle_label FROM fastag_accounts ORDER BY vehicle_number", fetchall=True) or []
+        if not tags:
+            QMessageBox.information(self, _t("Add Vehicle First"), _t("Please add a FASTag vehicle first."))
+            return
+        dlg = QDialog(self); dlg.setWindowTitle(_t("Log FASTag Entry")); dlg.setStyleSheet(_SUITE_DARK_SS); form = QGridLayout(dlg)
+        v_cb = QComboBox()
+        for tid, vno, vlab in tags:
+            v_cb.addItem(f"{vno} ({vlab})" if vlab else vno, tid)
+        dt = QDateEdit(QDate.currentDate()); dt.setCalendarPopup(True); dt.setDisplayFormat("yyyy-MM-dd")
+        tt = QComboBox(); tt.addItems(self.TXN_TYPES)
+        plaza = QLineEdit(); plaza.setPlaceholderText("e.g., Kappalur / Krishnagiri Toll")
+        amt = QDoubleSpinBox(); amt.setRange(0.01, 100000); amt.setDecimals(2); amt.setValue(100)
+        cref = QLineEdit(); cref.setPlaceholderText("Optional NPCI / bank ticket #")
+        notes = QLineEdit()
+        for r, (lab, w) in enumerate([("Vehicle:", v_cb), ("Date:", dt), ("Entry Type:", tt), ("Toll Plaza:", plaza), ("Amount (₹):", amt), ("Claim Ref #:", cref), ("Notes:", notes)]):
+            form.addWidget(QLabel(_t(lab)), r, 0); form.addWidget(w, r, 1)
+        btn = QPushButton(_t("Save Entry")); btn.setStyleSheet(_suite_btn_style("#16a34a", "#15803d")); btn.clicked.connect(dlg.accept)
+        form.addWidget(btn, 7, 0, 1, 2)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            fid = v_cb.currentData()
+            t_val = tt.currentText()
+            c_stat = "Open" if t_val == "Double-Deduction Claim" else "N/A"
+            self.db._execute(
+                """INSERT INTO fastag_logs (fastag_id, log_date, txn_type, plaza_name, amount, claim_status, claim_ref, notes, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (fid, dt.date().toString("yyyy-MM-dd"), t_val, plaza.text().strip(), amt.value(), c_stat, cref.text().strip(), notes.text().strip(), datetime.datetime.now().isoformat(timespec="seconds")),
+            )
+            if t_val == "Toll Debit":
+                self.db._execute("UPDATE fastag_accounts SET current_balance = MAX(0, current_balance - ?) WHERE id=?", (amt.value(), fid))
+            elif t_val in ("Recharge", "Refund"):
+                self.db._execute("UPDATE fastag_accounts SET current_balance = current_balance + ? WHERE id=?", (amt.value(), fid))
+            self.refresh()
+
+    def _mark_claim_refunded(self):
+        r = self.log_table.currentRow()
+        if r < 0: return
+        lid = int(self.log_table.item(r, 0).text())
+        row = self.db._execute("SELECT fastag_id, amount, txn_type, claim_status FROM fastag_logs WHERE id=?", (lid,), fetchone=True)
+        if not row or row[2] != "Double-Deduction Claim" or row[3] == "Refunded":
+            QMessageBox.information(self, _t("Claims"), _t("Select an open Double-Deduction Claim."))
+            return
+        self.db._execute("UPDATE fastag_logs SET claim_status='Refunded' WHERE id=?", (lid,))
+        self.db._execute("UPDATE fastag_accounts SET current_balance = current_balance + ? WHERE id=?", (float(row[1] or 0), row[0]))
+        self.refresh()
+        QMessageBox.information(self, _t("Claim Refunded"), f"Marked refunded and credited {_fmt_inr_indian(row[1] or 0)} back to FASTag balance!")
+
+
+# -------------------- 6. PROPERTY / SEWAGE / WATER TAX ARCHIVE --------------------
+
+class MunicipalTaxWidget(QWidget):
+    """Property Tax, Underground Sewage Tax & Water Tax Receipt Archive with half-yearly deadlines."""
+
+    TAX_TYPES = ["Property Tax", "Underground Sewage Tax", "Water Tax"]
+    STATUSES = ["Pending", "Paid", "Overdue"]
+
+    def __init__(self, db, parent=None):
+        super().__init__(parent)
+        self.db = db
+        self.setObjectName("SuiteRoot")
+        self.setStyleSheet(_SUITE_DARK_SS)
+        self._build_ui()
+        self.refresh()
+
+    def _build_ui(self):
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(16, 14, 16, 14)
+        lay.setSpacing(10)
+
+        hdr = QLabel(_t("🏛️ Property Tax, Underground Sewage & Water Tax Receipt Archive"))
+        hdr.setStyleSheet("font-size: 19px; font-weight: 800; color: #a5b4fc;")
+        lay.addWidget(hdr)
+
+        kr = QHBoxLayout(); kr.setSpacing(10)
+        c1, self.k_paid = _suite_kpi_card("TOTAL TAX PAID", "₹ 0", "#2ecc71")
+        c2, self.k_pend = _suite_kpi_card("PENDING / OVERDUE", "₹ 0", "#f87171")
+        c3, self.k_next = _suite_kpi_card("NEXT DEADLINE", "—", "#f59e0b")
+        c4, self.k_cnt = _suite_kpi_card("ASSESSMENTS", "0", "#38bdf8")
+        for c in (c1, c2, c3, c4):
+            kr.addWidget(c, 1)
+        lay.addLayout(kr)
+
+        bar = QHBoxLayout()
+        self.type_f = QComboBox(); self.type_f.addItems(["All"] + self.TAX_TYPES); self.type_f.currentTextChanged.connect(self.refresh)
+        self.st_f = QComboBox(); self.st_f.addItems(["All"] + self.STATUSES); self.st_f.currentTextChanged.connect(self.refresh)
+        self.search_inp = QLineEdit(); self.search_inp.setPlaceholderText(_t("Search property, assessment #, receipt #..."))
+        self.search_inp.setClearButtonEnabled(True); self.search_inp.textChanged.connect(self.refresh)
+
+        btn_add = QPushButton(_t("➕ Add Receipt / Demand"))
+        btn_add.setStyleSheet(_suite_btn_style("#0284c7", "#0369a1"))
+        btn_add.clicked.connect(lambda: self._record_dialog(None))
+        btn_edit = QPushButton(_t("Edit"))
+        btn_edit.setStyleSheet(_suite_btn_style("#334155", "#475569"))
+        btn_edit.clicked.connect(self._edit_selected)
+        btn_view = QPushButton(_t("📄 View Receipt"))
+        btn_view.setStyleSheet(_suite_btn_style("#6366f1", "#4f46e5"))
+        btn_view.clicked.connect(self._view_receipt)
+        btn_paid = QPushButton(_t("✓ Mark Paid"))
+        btn_paid.setStyleSheet(_suite_btn_style("#16a34a", "#15803d"))
+        btn_paid.clicked.connect(self._mark_paid)
+        btn_del = QPushButton(_t("🗑️"))
+        btn_del.setStyleSheet(_suite_btn_style("#dc2626", "#b91c1c"))
+        btn_del.clicked.connect(self._delete_selected)
+
+        for w in (self.type_f, self.st_f):
+            bar.addWidget(w)
+        bar.addWidget(self.search_inp, 1)
+        for b in (btn_add, btn_edit, btn_view, btn_paid, btn_del):
+            bar.addWidget(b)
+        lay.addLayout(bar)
+
+        self.table = QTableWidget(0, 9)
+        self.table.setHorizontalHeaderLabels(["ID", "Property", "Assessment #", "Tax Type", "Half-Year", "Due Date", "Amount", "Status", "Receipt #"])
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setColumnWidth(0, 48)
+        self.table.setColumnWidth(3, 162)
+        self.table.setColumnWidth(4, 152)
+        lay.addWidget(self.table, 1)
+
+    def refresh(self):
+        rows = self.db._execute(
+            """SELECT id, property_label, assessment_no, tax_type, municipality, owner_name, zone_ward,
+                      half_year_period, due_date, amount_due, amount_paid, payment_date, receipt_no, status, receipt_path, notes
+               FROM municipal_tax_receipts ORDER BY due_date DESC, id DESC""",
+            fetchall=True,
+        ) or []
+        today_s = datetime.date.today().isoformat()
+        tot_paid, tot_pend, next_due = 0.0, 0.0, None
+        assess_set = set()
+
+        processed = []
+        for r in rows:
+            st = r[13] or "Pending"
+            if st == "Pending" and r[8] and r[8] < today_s:
+                st = "Overdue"
+            if r[2]:
+                assess_set.add(r[2])
+            if st == "Paid":
+                tot_paid += float(r[10] or r[9] or 0)
+            else:
+                tot_pend += float(r[9] or 0)
+                if r[8] and (next_due is None or r[8] < next_due):
+                    next_due = r[8]
+            processed.append((r, st))
+
+        self.k_paid.setText(_fmt_inr_indian(tot_paid))
+        self.k_pend.setText(_fmt_inr_indian(tot_pend))
+        self.k_next.setText(next_due or "—")
+        self.k_cnt.setText(str(len(assess_set) or len(rows)))
+
+        tf = self.type_f.currentText()
+        sf = self.st_f.currentText()
+        q = (self.search_inp.text() or "").strip().lower()
+        shown = [
+            (r, st) for r, st in processed
+            if (tf == "All" or r[3] == tf)
+            and (sf == "All" or st == sf)
+            and (not q or q in f"{r[1]} {r[2]} {r[3]} {r[4]} {r[7]} {r[12]}".lower())
+        ]
+        self.table.setRowCount(len(shown))
+        for i, (r, st) in enumerate(shown):
+            amt = r[10] if (st == "Paid" and (r[10] or 0) > 0) else r[9]
+            self.table.setItem(i, 0, QTableWidgetItem(str(r[0])))
+            self.table.setItem(i, 1, QTableWidgetItem(str(r[1] or "")))
+            self.table.setItem(i, 2, QTableWidgetItem(str(r[2] or "")))
+            self.table.setItem(i, 3, QTableWidgetItem(str(r[3] or "")))
+            self.table.setItem(i, 4, QTableWidgetItem(str(r[7] or "")))
+            self.table.setItem(i, 5, QTableWidgetItem(str(r[8] or "")))
+            self.table.setItem(i, 6, QTableWidgetItem(_fmt_inr_indian(amt or 0)))
+            sit = QTableWidgetItem(st)
+            sit.setForeground(QColor("#4ade80" if st == "Paid" else "#f87171" if st == "Overdue" else "#fbbf24"))
+            self.table.setItem(i, 7, sit)
+            rec_lbl = str(r[12] or "") + (" 📎" if r[14] else "")
+            self.table.setItem(i, 8, QTableWidgetItem(rec_lbl.strip()))
+
+    def _record_dialog(self, existing):
+        dlg = QDialog(self); dlg.setWindowTitle(_t("Edit Tax Record" if existing else "Add Municipal Tax Record"))
+        dlg.setStyleSheet(_SUITE_DARK_SS); dlg.setMinimumWidth(480)
+        form = QGridLayout(dlg)
+
+        prop = QLineEdit(); prop.setPlaceholderText("e.g., Madurai Main House")
+        assess = QLineEdit(); assess.setPlaceholderText("Assessment / Consumer No.")
+        ttype = QComboBox(); ttype.addItems(self.TAX_TYPES)
+        muni = QLineEdit(); muni.setPlaceholderText("e.g., Madurai Corporation / CMWSSB")
+        owner = QLineEdit()
+        zone = QLineEdit(); zone.setPlaceholderText("Zone / Ward No.")
+        period = QComboBox()
+        period.setEditable(True)
+        yr = datetime.date.today().year
+        period.addItems([f"H1 {yr}-{str(yr+1)[-2:]} (Apr–Sep)", f"H2 {yr}-{str(yr+1)[-2:]} (Oct–Mar)", f"Annual {yr}-{str(yr+1)[-2:]}"])
+        due_dt = QDateEdit(QDate.currentDate()); due_dt.setCalendarPopup(True); due_dt.setDisplayFormat("yyyy-MM-dd")
+        amt_due = QDoubleSpinBox(); amt_due.setRange(0, 1e8); amt_due.setDecimals(2)
+        amt_paid = QDoubleSpinBox(); amt_paid.setRange(0, 1e8); amt_paid.setDecimals(2)
+        pay_dt = QDateEdit(QDate.currentDate()); pay_dt.setCalendarPopup(True); pay_dt.setDisplayFormat("yyyy-MM-dd")
+        rec_no = QLineEdit()
+        st_cb = QComboBox(); st_cb.addItems(["Pending", "Paid"])
+        path_inp = QLineEdit(); path_inp.setPlaceholderText("Optional receipt PDF / image path")
+        browse = QPushButton(_t("Browse..."))
+        browse.setStyleSheet(_suite_btn_style("#334155", "#475569"))
+        browse.clicked.connect(lambda: path_inp.setText(QFileDialog.getOpenFileName(dlg, _t("Attach Receipt"), "", "Documents (*.pdf *.png *.jpg *.jpeg)")[0] or path_inp.text()))
+        notes = QLineEdit()
+
+        if existing:
+            prop.setText(str(existing[1] or "")); assess.setText(str(existing[2] or "")); ttype.setCurrentText(str(existing[3] or "Property Tax"))
+            muni.setText(str(existing[4] or "")); owner.setText(str(existing[5] or "")); zone.setText(str(existing[6] or ""))
+            period.setCurrentText(str(existing[7] or ""))
+            if existing[8]:
+                qd = QDate.fromString(existing[8], "yyyy-MM-dd")
+                if qd.isValid(): due_dt.setDate(qd)
+            amt_due.setValue(float(existing[9] or 0)); amt_paid.setValue(float(existing[10] or 0))
+            if existing[11]:
+                qd2 = QDate.fromString(existing[11], "yyyy-MM-dd")
+                if qd2.isValid(): pay_dt.setDate(qd2)
+            rec_no.setText(str(existing[12] or "")); st_cb.setCurrentText("Paid" if existing[13] == "Paid" else "Pending")
+            path_inp.setText(str(existing[14] or "")); notes.setText(str(existing[15] or ""))
+
+        file_row = QHBoxLayout(); file_row.addWidget(path_inp, 1); file_row.addWidget(browse)
+        rows = [
+            ("Property Label:", prop), ("Assessment #:", assess), ("Tax Type:", ttype),
+            ("Municipality / Board:", muni), ("Owner Name:", owner), ("Zone / Ward:", zone),
+            ("Half-Year Period:", period), ("Due Date:", due_dt), ("Amount Due (₹):", amt_due),
+            ("Amount Paid (₹):", amt_paid), ("Payment Date:", pay_dt), ("Receipt No.:", rec_no),
+            ("Status:", st_cb), ("Receipt File:", file_row), ("Notes:", notes),
+        ]
+        for r, (lab, w) in enumerate(rows):
+            form.addWidget(QLabel(_t(lab)), r, 0)
+            if isinstance(w, QHBoxLayout):
+                form.addLayout(w, r, 1)
+            else:
+                form.addWidget(w, r, 1)
+        btn = QPushButton(_t("Save Tax Record")); btn.setStyleSheet(_suite_btn_style("#16a34a", "#15803d")); btn.clicked.connect(dlg.accept)
+        form.addWidget(btn, len(rows), 0, 1, 2)
+        if dlg.exec() == QDialog.DialogCode.Accepted and prop.text().strip():
+            now_s = datetime.datetime.now().isoformat(timespec="seconds")
+            pdt_s = pay_dt.date().toString("yyyy-MM-dd") if st_cb.currentText() == "Paid" else ""
+            if existing:
+                self.db._execute(
+                    """UPDATE municipal_tax_receipts SET property_label=?, assessment_no=?, tax_type=?, municipality=?, owner_name=?, zone_ward=?,
+                       half_year_period=?, due_date=?, amount_due=?, amount_paid=?, payment_date=?, receipt_no=?, status=?, receipt_path=?, notes=?, updated_at=?
+                       WHERE id=?""",
+                    (prop.text().strip(), assess.text().strip(), ttype.currentText(), muni.text().strip(), owner.text().strip(), zone.text().strip(),
+                     period.currentText().strip(), due_dt.date().toString("yyyy-MM-dd"), amt_due.value(), amt_paid.value(), pdt_s, rec_no.text().strip(),
+                     st_cb.currentText(), path_inp.text().strip(), notes.text().strip(), now_s, existing[0]),
+                )
+            else:
+                self.db._execute(
+                    """INSERT INTO municipal_tax_receipts (property_label, assessment_no, tax_type, municipality, owner_name, zone_ward,
+                       half_year_period, due_date, amount_due, amount_paid, payment_date, receipt_no, status, receipt_path, notes, created_at, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (prop.text().strip(), assess.text().strip(), ttype.currentText(), muni.text().strip(), owner.text().strip(), zone.text().strip(),
+                     period.currentText().strip(), due_dt.date().toString("yyyy-MM-dd"), amt_due.value(), amt_paid.value(), pdt_s, rec_no.text().strip(),
+                     st_cb.currentText(), path_inp.text().strip(), notes.text().strip(), now_s, now_s),
+                )
+            self.refresh()
+
+    def _edit_selected(self):
+        r = self.table.currentRow()
+        if r < 0: return
+        rid = int(self.table.item(r, 0).text())
+        row = self.db._execute(
+            """SELECT id, property_label, assessment_no, tax_type, municipality, owner_name, zone_ward,
+                      half_year_period, due_date, amount_due, amount_paid, payment_date, receipt_no, status, receipt_path, notes
+               FROM municipal_tax_receipts WHERE id=?""",
+            (rid,), fetchone=True,
+        )
+        if row: self._record_dialog(row)
+
+    def _mark_paid(self):
+        r = self.table.currentRow()
+        if r < 0: return
+        rid = int(self.table.item(r, 0).text())
+        self.db._execute(
+            "UPDATE municipal_tax_receipts SET status='Paid', amount_paid=CASE WHEN amount_paid<=0 THEN amount_due ELSE amount_paid END, payment_date=?, updated_at=? WHERE id=?",
+            (datetime.date.today().isoformat(), datetime.datetime.now().isoformat(timespec="seconds"), rid),
+        )
+        self.refresh()
+
+    def _view_receipt(self):
+        r = self.table.currentRow()
+        if r < 0: return
+        rid = int(self.table.item(r, 0).text())
+        row = self.db._execute("SELECT receipt_path FROM municipal_tax_receipts WHERE id=?", (rid,), fetchone=True)
+        fp = (row[0] or "").strip() if row else ""
+        if not fp or not os.path.exists(fp):
+            QMessageBox.information(self, _t("Receipt File"), _t("No attached receipt file found for this record."))
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(fp))
+
+    def _delete_selected(self):
+        r = self.table.currentRow()
+        if r < 0: return
+        rid = int(self.table.item(r, 0).text())
+        if QMessageBox.question(self, _t("Delete Record"), _t("Delete this municipal tax record?")) == QMessageBox.StandardButton.Yes:
+            self.db._execute("DELETE FROM municipal_tax_receipts WHERE id=?", (rid,))
+            self.refresh()
+
+
+class MunicipalTaxArchiveDialog(QDialog):
+    """Standalone dialog wrapper for MunicipalTaxWidget."""
+    def __init__(self, db, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(_t("🏛️ Property, Sewage & Water Tax Archive"))
+        self.resize(1060, 650)
+        self.setMinimumSize(860, 520)
+        self.setStyleSheet(_SUITE_DARK_SS)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(MunicipalTaxWidget(db, self))
+
+
 class FinancialDeskHub(QWidget):
     BANKS = {
         "State Bank of India (SBI)": "SBIN",
@@ -139874,6 +141856,8 @@ class FinancialDeskHub(QWidget):
         self.tabs.addTab(self.kyc_tab, "🆔  " + _t("KYC Status"))
         self.tabs.addTab(self.gst_tab, "🧾  " + _t("GST Finder"))
         self.tabs.addTab(self.broadband_tab, "📡  " + _t("Broadband Plan Manager"))
+        self.municipal_tax_tab = MunicipalTaxWidget(self.db, self)
+        self.tabs.addTab(self.municipal_tax_tab, ("🏛️  " + _t("Property & Water Tax")).replace("&", "&&"))
 
         main_layout.addWidget(self.tabs)
 
@@ -143760,6 +145744,25 @@ class FinanceTrackerApp(QMainWindow):
             self.act_print.setShortcut(QKeySequence("Ctrl+P"))
             self.act_print.triggered.connect(self._print_transactions_triggered)
             tools_menu.addAction(self.act_print)
+
+            self.act_recycle_bin = QAction(_t("♻️ Recycle Bin (30-Day Recovery)"), self)
+            self.act_recycle_bin.setToolTip(_t("Restore or permanently delete transactions, bills, and warranties"))
+            def _open_global_recycle_bin():
+                dlg = RecycleBinDialog(self.db, self)
+                dlg.exec()
+                if getattr(dlg, "restored_any", False):
+                    for _attr in ("transactions_widget", "accounts_widget", "warranty_page"):
+                        _w = getattr(self, _attr, None)
+                        if _w is not None:
+                            for _m in ("refresh_tr_table", "refresh_accounts", "refresh"):
+                                _fn = getattr(_w, _m, None)
+                                if callable(_fn):
+                                    try:
+                                        _fn()
+                                    except Exception:
+                                        pass
+            self.act_recycle_bin.triggered.connect(_open_global_recycle_bin)
+            tools_menu.addAction(self.act_recycle_bin)
             tools_menu.addSeparator()
             
             # Add Settings, Restore, About, and Exit
