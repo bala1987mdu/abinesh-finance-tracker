@@ -140599,7 +140599,7 @@ class CashDenominationDialog(QDialog):
         t1_lay.setContentsMargins(14, 14, 14, 14)
         t1_lay.setSpacing(12)
 
-        from PyQt6.QtWidgets import QDateTimeEdit as _QDTE
+        from PyQt6.QtWidgets import QDateTimeEdit as _QDTE, QAbstractSpinBox
         from PyQt6.QtCore import QDateTime as _QDT
 
         top = QHBoxLayout()
