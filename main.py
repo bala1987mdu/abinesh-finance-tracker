@@ -140259,8 +140259,21 @@ def _suite_btn_style(c1="#0ea5e9", c2="#0284c7", fg="white", ghost=False):
     )
 
 
-def _suite_hero_header(icon, title_text, subtitle_text, accent="#38bdf8", on_close=None):
-    """Glassmorphic hero header with glowing squircle icon badge and optional Close pill."""
+def _suite_enable_window_controls(dialog):
+    """Enable native OS Minimize, Maximize/Restore, and Close title-bar buttons on a dialog."""
+    flags = (
+        (dialog.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
+        | Qt.WindowType.Window
+        | Qt.WindowType.WindowMinMaxButtonsHint
+        | Qt.WindowType.WindowMinimizeButtonHint
+        | Qt.WindowType.WindowMaximizeButtonHint
+        | Qt.WindowType.WindowCloseButtonHint
+    )
+    dialog.setWindowFlags(flags)
+
+
+def _suite_hero_header(icon, title_text, subtitle_text, accent="#38bdf8"):
+    """Glassmorphic hero header with glowing squircle icon badge (uses native OS window controls)."""
     bar = QFrame()
     bar.setStyleSheet(
         f"QFrame {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:0, "
@@ -140293,12 +140306,6 @@ def _suite_hero_header(icon, title_text, subtitle_text, accent="#38bdf8", on_clo
     txt_col.addWidget(s_lbl)
     hl.addLayout(txt_col, 1)
 
-    if on_close is not None:
-        c_btn = QPushButton(_t("Close").replace("&", "&&"))
-        c_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        c_btn.setStyleSheet(_suite_btn_style(ghost=True))
-        c_btn.clicked.connect(on_close)
-        hl.addWidget(c_btn)
     return bar
 
 
@@ -140377,6 +140384,7 @@ class RecycleBinDialog(QDialog):
         self.db = db
         self.restored_any = False
         self.setWindowTitle(_t("Recycle Bin — 30-Day Recovery"))
+        _suite_enable_window_controls(self)
         self.resize(1100, 620)
         self.setMinimumSize(820, 480)
         self.setStyleSheet(_SUITE_DARK_SS)
@@ -140393,7 +140401,6 @@ class RecycleBinDialog(QDialog):
             "Recycle Bin",
             "Deleted transactions, bills & warranties are safely kept for 30 days before auto-purge.",
             "#38bdf8",
-            on_close=self.accept,
         ))
 
         kpi_row = QHBoxLayout()
@@ -140554,6 +140561,7 @@ class CashDenominationDialog(QDialog):
         self.spins = {}
         self.sub_labels = {}
         self.setWindowTitle(_t("Cash Denomination Counter"))
+        _suite_enable_window_controls(self)
         self.resize(1020, 690)
         self.setMinimumSize(860, 560)
         self.setStyleSheet(_SUITE_DARK_SS)
@@ -140576,7 +140584,6 @@ class CashDenominationDialog(QDialog):
             "Cash Denomination Counter",
             "Count physical notes & coins and reconcile instantly with your Cash wallet balance.",
             "#10b981",
-            on_close=self.accept,
         ))
 
         tabs = QTabWidget()
@@ -140820,6 +140827,7 @@ class ChequeRegisterDialog(QDialog):
         super().__init__(parent)
         self.db = db
         self.setWindowTitle(_t("Checkbook & Cheque Leaf Register"))
+        _suite_enable_window_controls(self)
         self.resize(1180, 660)
         self.setMinimumSize(880, 520)
         self.setStyleSheet(_SUITE_DARK_SS)
@@ -140836,7 +140844,6 @@ class ChequeRegisterDialog(QDialog):
             "Checkbook & Cheque Leaf Register",
             "Track issued cheque numbers, payees, clearances, stop-payment requests & remaining leaves.",
             "#38bdf8",
-            on_close=self.accept,
         ))
 
         kr = QHBoxLayout(); kr.setSpacing(12)
@@ -141109,6 +141116,7 @@ class CreditCardCycleDialog(QDialog):
         super().__init__(parent)
         self.db = db
         self.setWindowTitle(_t("Credit Card Statement Cycle Manager"))
+        _suite_enable_window_controls(self)
         self.resize(1080, 650)
         self.setMinimumSize(880, 510)
         self.setStyleSheet(_SUITE_DARK_SS)
@@ -141164,7 +141172,6 @@ class CreditCardCycleDialog(QDialog):
             "Credit Card Statement Cycle Manager",
             "Exact statement generation date, grace period, due date countdown & utilization tracking.",
             "#f59e0b",
-            on_close=self.accept,
         ))
 
         kr = QHBoxLayout(); kr.setSpacing(12)
@@ -141330,6 +141337,7 @@ class FASTagManagerDialog(QDialog):
         super().__init__(parent)
         self.db = db
         self.setWindowTitle(_t("FASTag Balance & Toll Pass Log"))
+        _suite_enable_window_controls(self)
         self.resize(1080, 670)
         self.setMinimumSize(880, 530)
         self.setStyleSheet(_SUITE_DARK_SS)
@@ -141346,7 +141354,6 @@ class FASTagManagerDialog(QDialog):
             "FASTag Balance & Toll Pass Log",
             "Monitor vehicle wallet balances, monthly toll-plaza pass renewals & double-deduction claims.",
             "#0ea5e9",
-            on_close=self.accept,
         ))
 
         kr = QHBoxLayout(); kr.setSpacing(12)
@@ -141853,6 +141860,7 @@ class MunicipalTaxArchiveDialog(QDialog):
     def __init__(self, db, parent=None):
         super().__init__(parent)
         self.setWindowTitle(_t("Property & Water Tax Archive"))
+        _suite_enable_window_controls(self)
         self.resize(1200, 680)
         self.setMinimumSize(880, 540)
         self.setStyleSheet(_SUITE_DARK_SS)
