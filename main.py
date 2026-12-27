@@ -70,7 +70,7 @@ def _ensure_google_libs():
         _google_libs_loaded = True
 
 from typing import Optional, override
-from PyQt6.QtCore import QObject, pyqtSignal, pyqtSlot, QThread, QDateTime, Qt, QSize, QRect, QPoint, QTimer, QDate, QSettings, QMimeData, QVariantAnimation, QEasingCurve, QPropertyAnimation, QParallelAnimationGroup, QAbstractAnimation, QEvent, QUrl, QPointF, QRectF
+from PyQt6.QtCore import QEventLoop, QObject, pyqtSignal, pyqtSlot, QThread, QDateTime, Qt, QSize, QRect, QPoint, QTimer, QDate, QSettings, QMimeData, QVariantAnimation, QEasingCurve, QPropertyAnimation, QParallelAnimationGroup, QAbstractAnimation, QEvent, QUrl, QPointF, QRectF
 
 # Patch QFont to include fallback fonts supporting the rupee symbol (₹) to avoid Windows font fallback hang
 import PyQt6.QtGui
@@ -85938,7 +85938,7 @@ class DashboardWidget(QWidget):
                 if hasattr(w, "set_loading"):
                     w.set_loading(False)
 
-        QApplication.processEvents()
+        QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
 
     def _get_account_filter(self):
         if hasattr(self, "active_account_id") and self.active_account_id is not None:
@@ -93344,7 +93344,7 @@ class TransactionsWidget(QWidget):
         skeleton.setGeometry(self.tr_table.geometry())
         skeleton.show()
         skeleton.raise_()
-        QApplication.processEvents()
+        QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
         
         # Build filter arguments for DB query
         kwargs = self._get_filter_kwargs()
@@ -93554,7 +93554,7 @@ class TransactionsWidget(QWidget):
         
         # Process events every 20 rows to keep UI snappy
         if self._stagger_idx % 20 == 0:
-            QApplication.processEvents()
+            QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
 
     def _check_empty_state(self):
         # Empty State Zen Logic
@@ -99749,7 +99749,7 @@ class GeminiApiKeyDialog(QDialog):
             return
         
         self.test_status.setText("<span style='color:#f59e0b;'>Verifying key...</span>")
-        QApplication.processEvents()
+        QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
         
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={key}"
@@ -103369,7 +103369,7 @@ class TransactionDialog(AnimatedDialog):
             self.hud_dialog.accept()
             
         # Flush pending GUI events and restore active window focus to prevent screen hangs
-        QApplication.processEvents()
+        QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
         self.activateWindow()
         self.raise_()
         self.setFocus()
@@ -108678,7 +108678,7 @@ class AnimatedStackedWidget(QStackedWidget):
             # 2. Switch to next
             super().setCurrentIndex(index)
             next_w = self.currentWidget()
-            QApplication.processEvents() # Force layout
+            QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents) # Force layout
             pix_next = next_w.grab()
             next_w.hide()
             
@@ -137039,7 +137039,7 @@ otherwise, it's financially logical for me to migrate my service by {self.date_i
         tone = self.tone_combo.currentText()
         
         self.gen_script_btn.setText(_t("Generating AI Script..."))
-        QApplication.processEvents()
+        QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
         
         script = AINegotiationScriptEngine.generate_persuasive_script(service, bill, target_date, competitors, tone)
         self.script_box.setPlainText(script)
