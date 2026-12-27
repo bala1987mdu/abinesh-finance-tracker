@@ -100,7 +100,8 @@ class PatchQFont(OriginalQFont):
 
 PyQt6.QtGui.QFont = PatchQFont
 
-from PyQt6.QtGui import QAction, QColor, QFont, QTextDocument, QBrush, QPixmap, QKeySequence, QShortcut, QPainter, QPainterPath, QCursor, QLinearGradient, QConicalGradient, QGradient, QRadialGradient, QTransform, QPen, QFontMetrics, QIcon, QKeyEvent, QResizeEvent, QDesktopServices, QImage, QPageLayout, QDoubleValidator, QTextTableFormat, QTextLength, QTextCharFormat, QDrag, QDragEnterEvent, QDropEvent, QPolygonF, QMouseEvent, QTextBlockFormat, QPaintEvent, QTextCursor, QStandardItemModel, QStandardItem
+from PyQt6.QtGui import QAction, QColor, QFont, QTextDocument, QBrush, QPixmap, QPixmapCache, QKeySequence, QShortcut, QPainter, QPainterPath, QCursor, QLinearGradient, QConicalGradient, QGradient, QRadialGradient, QTransform, QPen, QFontMetrics, QIcon, QKeyEvent, QResizeEvent, QDesktopServices, QImage, QPageLayout, QDoubleValidator, QTextTableFormat, QTextLength, QTextCharFormat, QDrag, QDragEnterEvent, QDropEvent, QPolygonF, QMouseEvent, QTextBlockFormat, QPaintEvent, QTextCursor, QStandardItemModel, QStandardItem
+QPixmapCache.setCacheLimit(65536)
 from PyQt6.QtWidgets import (QWidget, QLabel, QVBoxLayout, QHBoxLayout, QScrollArea, QFrame, QGridLayout, QTextBrowser, 
                              QSizePolicy, QLayout, QProgressBar, QStyle, QApplication, QMainWindow,
                              QTabWidget, QStackedWidget, QToolBar, QMenu, QToolButton, QScrollBar, QToolTip, QStyleOptionViewItem, QListView, QAbstractItemView, QSpinBox, QDoubleSpinBox)
