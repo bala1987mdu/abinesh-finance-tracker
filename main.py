@@ -132491,6 +132491,7 @@ class ToolsCalculatorsWidget(QWidget):
             }
         """)
         
+        btn.setMinimumHeight(150)
         card_layout = QVBoxLayout(btn)
         card_layout.setSpacing(5)
         
