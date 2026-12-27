@@ -74365,34 +74365,38 @@ class PolicyDetailModal(AnimatedDialog):
         self._load_ped_items()
 
     def _load_ped_items(self):
-        self.ped_table.setRowCount(0)
-        rows = self.db_manager._execute(
-            "SELECT id, condition_name, waiting_years, portability_credit_days, start_date FROM insurance_ped_trackers WHERE insurance_id=? ORDER BY waiting_years ASC, id DESC",
-            (self.policy_id,), fetchall=True
-        ) or []
-        for idx, (tid, cond, wyrs, cdays, s_str) in enumerate(rows):
-            s_dt, eff_dt, pct, rem_days = self._compute_ped_metrics(s_str, wyrs, cdays)
-            self.ped_table.insertRow(idx)
-            self.ped_table.setRowHeight(idx, 42)
-            self.ped_table.setItem(idx, 0, QTableWidgetItem(cond))
-            self.ped_table.setItem(idx, 1, QTableWidgetItem(f"{wyrs} {_t('Years')}" + (f" (-{cdays}d)" if cdays else "")))
-            self.ped_table.setItem(idx, 2, QTableWidgetItem(s_dt.strftime("%d %b %Y")))
-            eff_item = QTableWidgetItem(eff_dt.strftime("%d %b %Y") + (" ✓" if rem_days == 0 else f" ({rem_days}d)"))
-            eff_item.setForeground(QBrush(QColor("#34d399" if rem_days == 0 else "#38bdf8")))
-            self.ped_table.setItem(idx, 3, eff_item)
+        self.ped_table.setUpdatesEnabled(False)
+        try:
+            self.ped_table.setRowCount(0)
+            rows = self.db_manager._execute(
+                "SELECT id, condition_name, waiting_years, portability_credit_days, start_date FROM insurance_ped_trackers WHERE insurance_id=? ORDER BY waiting_years ASC, id DESC",
+                (self.policy_id,), fetchall=True
+            ) or []
+            for idx, (tid, cond, wyrs, cdays, s_str) in enumerate(rows):
+                s_dt, eff_dt, pct, rem_days = self._compute_ped_metrics(s_str, wyrs, cdays)
+                self.ped_table.insertRow(idx)
+                self.ped_table.setRowHeight(idx, 42)
+                self.ped_table.setItem(idx, 0, QTableWidgetItem(cond))
+                self.ped_table.setItem(idx, 1, QTableWidgetItem(f"{wyrs} {_t('Years')}" + (f" (-{cdays}d)" if cdays else "")))
+                self.ped_table.setItem(idx, 2, QTableWidgetItem(s_dt.strftime("%d %b %Y")))
+                eff_item = QTableWidgetItem(eff_dt.strftime("%d %b %Y") + (" ✓" if rem_days == 0 else f" ({rem_days}d)"))
+                eff_item.setForeground(QBrush(QColor("#34d399" if rem_days == 0 else "#38bdf8")))
+                self.ped_table.setItem(idx, 3, eff_item)
 
-            pb = QProgressBar()
-            pb.setRange(0, 100)
-            pb.setValue(int(round(pct)))
-            pb.setFormat(f"{pct:.0f}% " + (_t("Covered") if rem_days == 0 else _t("Waiting")))
-            pb.setStyleSheet("QProgressBar { background: #0b1120; border: 1px solid #334155; border-radius: 6px; text-align: center; color: white; font-size: 10px; font-weight: bold; } QProgressBar::chunk { background: " + ("#10b981" if rem_days == 0 else "#0ea5e9") + "; border-radius: 5px; }")
-            self.ped_table.setCellWidget(idx, 4, pb)
+                pb = QProgressBar()
+                pb.setRange(0, 100)
+                pb.setValue(int(round(pct)))
+                pb.setFormat(f"{pct:.0f}% " + (_t("Covered") if rem_days == 0 else _t("Waiting")))
+                pb.setStyleSheet("QProgressBar { background: #0b1120; border: 1px solid #334155; border-radius: 6px; text-align: center; color: white; font-size: 10px; font-weight: bold; } QProgressBar::chunk { background: " + ("#10b981" if rem_days == 0 else "#0ea5e9") + "; border-radius: 5px; }")
+                self.ped_table.setCellWidget(idx, 4, pb)
 
-            btn_del = QPushButton("🗑")
-            btn_del.setFixedSize(28, 28)
-            btn_del.setStyleSheet("background: transparent; color: #f43f5e; border: none; font-size: 14px;")
-            btn_del.clicked.connect(lambda _, x=tid: self._del_ped_item(x))
-            self.ped_table.setCellWidget(idx, 5, btn_del)
+                btn_del = QPushButton("🗑")
+                btn_del.setFixedSize(28, 28)
+                btn_del.setStyleSheet("background: transparent; color: #f43f5e; border: none; font-size: 14px;")
+                btn_del.clicked.connect(lambda _, x=tid: self._del_ped_item(x))
+                self.ped_table.setCellWidget(idx, 5, btn_del)
+        finally:
+            self.ped_table.setUpdatesEnabled(True)
 
     def _del_ped_item(self, tid):
         self.db_manager._execute("DELETE FROM insurance_ped_trackers WHERE id=?", (tid,))
@@ -87891,7 +87895,7 @@ class AccountsWidget(QWidget):
             self._stagger_timer = QTimer(self)
             self._stagger_timer.timeout.connect(self._add_staggered_account_row)
         
-        self._stagger_timer.start(20)
+        self._stagger_timer.start(1)
         self.selected_account_id = None
         self.emi_button.setEnabled(False)
         
