@@ -63861,92 +63861,98 @@ class HomeInventoryManager(QWidget):
         self.populate_table(filtered)
 
     def populate_table(self, rows):
-        self.table.setRowCount(0)
-        audited_count = 0
+        self.table.setUpdatesEnabled(False)
+        self.table.blockSignals(True)
+        try:
+            self.table.setRowCount(0)
+            audited_count = 0
         
-        for row in rows:
-            r = self.table.rowCount()
-            self.table.insertRow(r)
+            for row in rows:
+                r = self.table.rowCount()
+                self.table.insertRow(r)
             
-            item_id = row[0]
-            name = row[1]
-            price = row[4] or 0
-            val_amt = row[5] or 0
+                item_id = row[0]
+                name = row[1]
+                price = row[4] or 0
+                val_amt = row[5] or 0
             
-            brand_val = row[10] if len(row) > 10 and row[10] else ""
-            model_val = row[9] if len(row) > 9 and row[9] else ""
-            room_val = row[11] if len(row) > 11 and row[11] else "Unassigned"
+                brand_val = row[10] if len(row) > 10 and row[10] else ""
+                model_val = row[9] if len(row) > 9 and row[9] else ""
+                room_val = row[11] if len(row) > 11 and row[11] else "Unassigned"
             
-            is_aud = row[20] if len(row) > 20 and row[20] else 0
-            aud_dt = row[21] if len(row) > 21 and row[21] else ""
+                is_aud = row[20] if len(row) > 20 and row[20] else 0
+                aud_dt = row[21] if len(row) > 21 and row[21] else ""
             
-            if is_aud:
-                audited_count += 1
-                
-            self.table.setItem(r, 0, QTableWidgetItem(str(item_id)))
-            self.table.setItem(r, 8, QTableWidgetItem(str(is_aud)))
-            
-            img_widget = QLabel()
-            img_widget.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            img_path = row[7]
-            if img_path:
-                full_path = os.path.join(self.image_dir, img_path)
-                if os.path.exists(full_path):
-                    pix = QPixmap(full_path).scaled(34, 34, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-                    img_widget.setPixmap(pix)
-                else:
-                    img_widget.setText("📷")
-            else:
-                img_widget.setText("-")
-            self.table.setCellWidget(r, 1, img_widget)
-            
-            self.table.setItem(r, 2, QTableWidgetItem(name))
-            
-            brand_model = f"{brand_val} {model_val}".strip() or "N/A"
-            self.table.setItem(r, 3, QTableWidgetItem(brand_model))
-            
-            self.table.setItem(r, 4, QTableWidgetItem(room_val))
-            
-            val_item = QTableWidgetItem(f"₹{val_amt:,.2f}")
-            val_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            self.table.setItem(r, 5, val_item)
-            
-            if self.checklist_mode:
-                chk_box = QCheckBox()
-                chk_box.setCursor(Qt.CursorShape.PointingHandCursor)
-                chk_box.setChecked(bool(is_aud))
-                chk_box.setStyleSheet("margin-left: 20px;")
-                chk_box.toggled.connect(lambda checked, i_id=item_id: self.update_audit_status(i_id, checked))
-                self.table.setCellWidget(r, 6, chk_box)
-            else:
-                status_str = f"✔ Audited ({aud_dt})" if is_aud else "Pending Audit"
-                stat_item = QTableWidgetItem(status_str)
-                stat_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 if is_aud:
-                    stat_item.setForeground(QColor("#10b981"))
+                    audited_count += 1
+                
+                self.table.setItem(r, 0, QTableWidgetItem(str(item_id)))
+                self.table.setItem(r, 8, QTableWidgetItem(str(is_aud)))
+            
+                img_widget = QLabel()
+                img_widget.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                img_path = row[7]
+                if img_path:
+                    full_path = os.path.join(self.image_dir, img_path)
+                    if os.path.exists(full_path):
+                        pix = QPixmap(full_path).scaled(34, 34, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+                        img_widget.setPixmap(pix)
+                    else:
+                        img_widget.setText("📷")
                 else:
-                    stat_item.setForeground(QColor("#f59e0b"))
-                self.table.setItem(r, 6, stat_item)
+                    img_widget.setText("-")
+                self.table.setCellWidget(r, 1, img_widget)
             
-            btn_del = QPushButton()
-            btn_del.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn_del.setIcon(QIcon.fromTheme("edit-delete"))
-            btn_del.setToolTip(_t("Delete Item"))
-            btn_del.setStyleSheet("border: none; background: transparent;")
-            btn_del.clicked.connect(lambda _, id=row[0]: self.delete_item(id))
-            self.table.setCellWidget(r, 7, btn_del)
+                self.table.setItem(r, 2, QTableWidgetItem(name))
             
-            if is_aud:
-                for col in range(self.table.columnCount()):
-                    tbl_item = self.table.item(r, col)
-                    if tbl_item:
-                        tbl_item.setBackground(QColor(16, 185, 129, 20))
+                brand_model = f"{brand_val} {model_val}".strip() or "N/A"
+                self.table.setItem(r, 3, QTableWidgetItem(brand_model))
+            
+                self.table.setItem(r, 4, QTableWidgetItem(room_val))
+            
+                val_item = QTableWidgetItem(f"₹{val_amt:,.2f}")
+                val_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                self.table.setItem(r, 5, val_item)
+            
+                if self.checklist_mode:
+                    chk_box = QCheckBox()
+                    chk_box.setCursor(Qt.CursorShape.PointingHandCursor)
+                    chk_box.setChecked(bool(is_aud))
+                    chk_box.setStyleSheet("margin-left: 20px;")
+                    chk_box.toggled.connect(lambda checked, i_id=item_id: self.update_audit_status(i_id, checked))
+                    self.table.setCellWidget(r, 6, chk_box)
+                else:
+                    status_str = f"✔ Audited ({aud_dt})" if is_aud else "Pending Audit"
+                    stat_item = QTableWidgetItem(status_str)
+                    stat_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                    if is_aud:
+                        stat_item.setForeground(QColor("#10b981"))
+                    else:
+                        stat_item.setForeground(QColor("#f59e0b"))
+                    self.table.setItem(r, 6, stat_item)
+            
+                btn_del = QPushButton()
+                btn_del.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn_del.setIcon(QIcon.fromTheme("edit-delete"))
+                btn_del.setToolTip(_t("Delete Item"))
+                btn_del.setStyleSheet("border: none; background: transparent;")
+                btn_del.clicked.connect(lambda _, id=row[0]: self.delete_item(id))
+                self.table.setCellWidget(r, 7, btn_del)
+            
+                if is_aud:
+                    for col in range(self.table.columnCount()):
+                        tbl_item = self.table.item(r, col)
+                        if tbl_item:
+                            tbl_item.setBackground(QColor(16, 185, 129, 20))
                         
-        if self.checklist_mode and len(rows) > 0:
-            self.lbl_progress.setText(f"{_t('Audit Progress')}: {audited_count}/{len(rows)} {_t('verified')}")
-            self.progress_bar.setMaximum(len(rows))
-            self.progress_bar.setValue(audited_count)
+            if self.checklist_mode and len(rows) > 0:
+                self.lbl_progress.setText(f"{_t('Audit Progress')}: {audited_count}/{len(rows)} {_t('verified')}")
+                self.progress_bar.setMaximum(len(rows))
+                self.progress_bar.setValue(audited_count)
 
+        finally:
+            self.table.blockSignals(False)
+            self.table.setUpdatesEnabled(True)
     def update_audit_status(self, item_id, checked):
         import datetime
         date_str = datetime.date.today().isoformat() if checked else ""
