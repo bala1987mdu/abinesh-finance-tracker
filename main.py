@@ -57927,11 +57927,15 @@ def translate_text(text, target_lang="English"):
     return text
 
 from PyQt6.QtCore import QSettings as _QS
+_QS_LANG_CACHE = None
 
 def _t(text):
     """Translate text using current app language from settings."""
+    global _QS_LANG_CACHE
     try:
-        _lang = _QS('AbineshFinance', 'FinanceTrackerApp').value('app_language', 'English')
+        if _QS_LANG_CACHE is None:
+            _QS_LANG_CACHE = _QS('AbineshFinance', 'FinanceTrackerApp')
+        _lang = _QS_LANG_CACHE.value('app_language', 'English')
     except Exception:
         _lang = 'English'
     return dedup_leading_icons(translate_text(text, _lang))
