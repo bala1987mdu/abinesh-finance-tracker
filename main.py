@@ -85418,7 +85418,7 @@ class DashboardWidget(QWidget):
                 self._reminders_stagger_timer = QTimer(self)
                 self._reminders_stagger_timer.timeout.connect(self._add_staggered_reminder_row)
             
-            self._reminders_stagger_timer.start(20)
+            self._reminders_stagger_timer.start(1)
 
         except Exception:
             self.reminders_table.setRowCount(0)
@@ -91403,7 +91403,7 @@ class LoanEmiDialog(AnimatedDialog):
             self._schedule_stagger_timer = QTimer(self)
             self._schedule_stagger_timer.timeout.connect(self._add_staggered_schedule_row)
         
-        self._schedule_stagger_timer.start(10) # Faster for schedule table
+        self._schedule_stagger_timer.start(1) # Faster for schedule table
 
     def _add_staggered_schedule_row(self):
         if self._schedule_stagger_idx >= len(self._pending_schedule):
@@ -93414,7 +93414,7 @@ class TransactionsWidget(QWidget):
                 if hasattr(self, "_pending_trs") and hasattr(self, "_stagger_timer"):
                     if not self._stagger_timer.isActive():
                         if self._stagger_idx < len(self._pending_trs):
-                            self._stagger_timer.start(20)
+                            self._stagger_timer.start(1)
                             return
 
                 # 2. If no pending rows in current batch, check if we need to fetch NEXT batch from DB
@@ -93511,7 +93511,7 @@ class TransactionsWidget(QWidget):
             self._stagger_timer = QTimer(self)
             self._stagger_timer.timeout.connect(self._add_staggered_row_safe)
             
-        self._stagger_timer.start(20)
+        self._stagger_timer.start(1)
 
     def _add_staggered_row_safe(self):
         if not hasattr(self, "_pending_trs") or self._stagger_idx >= len(self._pending_trs):
@@ -118388,7 +118388,7 @@ class AccountBalancesDialog(AnimatedDialog):
             self._stagger_timer = QTimer(self)
             self._stagger_timer.timeout.connect(self._add_staggered_row)
             
-        self._stagger_timer.start(20)
+        self._stagger_timer.start(1)
 
     def _add_staggered_row(self):
         if self._stagger_idx >= len(self._pending_rows):
@@ -122777,7 +122777,7 @@ class FdRdManagerPage(QWidget):
             self._stagger_timer = QTimer(self)
             self._stagger_timer.timeout.connect(self._add_staggered_row)
             
-        self._stagger_timer.start(20)
+        self._stagger_timer.start(1)
         self._update_compliance_status()
 
     def _add_staggered_row(self):
@@ -123736,7 +123736,7 @@ class WarrantyManagerPage(QWidget):
             self._stagger_timer = QTimer(self)
             self._stagger_timer.timeout.connect(self._add_staggered_row)
             
-        self._stagger_timer.start(20)
+        self._stagger_timer.start(1)
     def _add_staggered_row(self):
         if self._stagger_idx >= len(self._pending_rows):
             self._stagger_timer.stop()
