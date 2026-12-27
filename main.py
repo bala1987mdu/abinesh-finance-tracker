@@ -77,6 +77,8 @@ import PyQt6.QtGui
 from PyQt6.QtGui import QFont as OriginalQFont
 
 class PatchQFont(OriginalQFont):
+    _FALLBACKS = ("Nirmala UI", "Segoe UI")
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         try:
@@ -84,15 +86,15 @@ class PatchQFont(OriginalQFont):
             if not fams:
                 fam = self.family()
                 if fam:
-                    fams = [fam]
-            if fams:
+                    self.setFamilies([fam, "Nirmala UI", "Segoe UI"])
+                else:
+                    self.setFamilies(["Nirmala UI", "Segoe UI"])
+            elif "Nirmala UI" not in fams or "Segoe UI" not in fams:
                 new_fams = list(fams)
-                for f in ["Nirmala UI", "Segoe UI"]:
+                for f in self._FALLBACKS:
                     if f not in new_fams:
                         new_fams.append(f)
                 self.setFamilies(new_fams)
-            else:
-                self.setFamilies(["Nirmala UI", "Segoe UI"])
         except Exception:
             pass
 
