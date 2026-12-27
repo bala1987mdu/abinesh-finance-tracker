@@ -63051,45 +63051,49 @@ class JewelryGoldPortfolioDialog(QDialog):
         self.card_stones.findChild(QLabel, "kpi_subval").setText(f"{stone_sov:.2f} Pavan non-metal mass")
 
     def populate_purity_slicer(self, items):
-        self.tbl_purity.setRowCount(0)
-        total_val = sum(it['live_melt_value'] for it in items) or 1.0
+        self.tbl_purity.setUpdatesEnabled(False)
+        try:
+            self.tbl_purity.setRowCount(0)
+            total_val = sum(it['live_melt_value'] for it in items) or 1.0
         
-        groups = {}
-        for it in items:
-            key = f"{it['metal_type']} - {it['purity_karat']}"
-            if key not in groups:
-                groups[key] = {'count': 0, 'gross': 0.0, 'stones': 0.0, 'net': 0.0, 'melt': 0.0}
-            g = groups[key]
-            g['count'] += 1
-            g['gross'] += it['gross_weight']
-            g['stones'] += it['stone_weight']
-            g['net'] += it['net_weight']
-            g['melt'] += it['live_melt_value']
+            groups = {}
+            for it in items:
+                key = f"{it['metal_type']} - {it['purity_karat']}"
+                if key not in groups:
+                    groups[key] = {'count': 0, 'gross': 0.0, 'stones': 0.0, 'net': 0.0, 'melt': 0.0}
+                g = groups[key]
+                g['count'] += 1
+                g['gross'] += it['gross_weight']
+                g['stones'] += it['stone_weight']
+                g['net'] += it['net_weight']
+                g['melt'] += it['live_melt_value']
             
-        for key, g in sorted(groups.items(), key=lambda x: x[1]['melt'], reverse=True):
-            r = self.tbl_purity.rowCount()
-            self.tbl_purity.insertRow(r)
+            for key, g in sorted(groups.items(), key=lambda x: x[1]['melt'], reverse=True):
+                r = self.tbl_purity.rowCount()
+                self.tbl_purity.insertRow(r)
             
-            sov = round(g['net'] / 8.0, 3)
-            pct = (g['melt'] / total_val) * 100.0
+                sov = round(g['net'] / 8.0, 3)
+                pct = (g['melt'] / total_val) * 100.0
             
-            self.tbl_purity.setItem(r, 0, QTableWidgetItem(f"🪙 {key}"))
-            self.tbl_purity.setItem(r, 1, QTableWidgetItem(f"{g['count']} pcs"))
-            self.tbl_purity.setItem(r, 2, QTableWidgetItem(f"{g['gross']:.3f} g"))
-            self.tbl_purity.setItem(r, 3, QTableWidgetItem(f"{g['stones']:.3f} g"))
-            self.tbl_purity.setItem(r, 4, QTableWidgetItem(f"{g['net']:.3f} g"))
-            self.tbl_purity.setItem(r, 5, QTableWidgetItem(f"{sov:.3f} Pavan"))
+                self.tbl_purity.setItem(r, 0, QTableWidgetItem(f"🪙 {key}"))
+                self.tbl_purity.setItem(r, 1, QTableWidgetItem(f"{g['count']} pcs"))
+                self.tbl_purity.setItem(r, 2, QTableWidgetItem(f"{g['gross']:.3f} g"))
+                self.tbl_purity.setItem(r, 3, QTableWidgetItem(f"{g['stones']:.3f} g"))
+                self.tbl_purity.setItem(r, 4, QTableWidgetItem(f"{g['net']:.3f} g"))
+                self.tbl_purity.setItem(r, 5, QTableWidgetItem(f"{sov:.3f} Pavan"))
             
-            val_item = QTableWidgetItem(f"₹{g['melt']:,.2f}")
-            val_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            val_item.setForeground(QColor("#4ade80"))
-            self.tbl_purity.setItem(r, 6, val_item)
+                val_item = QTableWidgetItem(f"₹{g['melt']:,.2f}")
+                val_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                val_item.setForeground(QColor("#4ade80"))
+                self.tbl_purity.setItem(r, 6, val_item)
             
-            pct_item = QTableWidgetItem(f"{pct:.1f}%")
-            pct_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            pct_item.setForeground(QColor("#fbbf24"))
-            self.tbl_purity.setItem(r, 7, pct_item)
+                pct_item = QTableWidgetItem(f"{pct:.1f}%")
+                pct_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                pct_item.setForeground(QColor("#fbbf24"))
+                self.tbl_purity.setItem(r, 7, pct_item)
 
+        finally:
+            self.tbl_purity.setUpdatesEnabled(True)
     def populate_type_slicer(self, items):
         self.tbl_type.setRowCount(0)
         total_val = sum(it['live_melt_value'] for it in items) or 1.0
@@ -63129,43 +63133,47 @@ class JewelryGoldPortfolioDialog(QDialog):
             self.tbl_type.setItem(r, 6, pct_item)
 
     def populate_family_slicer(self, items):
-        self.tbl_family.setRowCount(0)
-        total_val = sum(it['live_melt_value'] for it in items) or 1.0
+        self.tbl_family.setUpdatesEnabled(False)
+        try:
+            self.tbl_family.setRowCount(0)
+            total_val = sum(it['live_melt_value'] for it in items) or 1.0
         
-        groups = {}
-        for it in items:
-            key = it['owner'] or 'Self'
-            if key not in groups:
-                groups[key] = {'count': 0, 'gross': 0.0, 'net': 0.0, 'melt': 0.0}
-            g = groups[key]
-            g['count'] += 1
-            g['gross'] += it['gross_weight']
-            g['net'] += it['net_weight']
-            g['melt'] += it['live_melt_value']
+            groups = {}
+            for it in items:
+                key = it['owner'] or 'Self'
+                if key not in groups:
+                    groups[key] = {'count': 0, 'gross': 0.0, 'net': 0.0, 'melt': 0.0}
+                g = groups[key]
+                g['count'] += 1
+                g['gross'] += it['gross_weight']
+                g['net'] += it['net_weight']
+                g['melt'] += it['live_melt_value']
             
-        for key, g in sorted(groups.items(), key=lambda x: x[1]['melt'], reverse=True):
-            r = self.tbl_family.rowCount()
-            self.tbl_family.insertRow(r)
+            for key, g in sorted(groups.items(), key=lambda x: x[1]['melt'], reverse=True):
+                r = self.tbl_family.rowCount()
+                self.tbl_family.insertRow(r)
             
-            sov = round(g['net'] / 8.0, 3)
-            pct = (g['melt'] / total_val) * 100.0
+                sov = round(g['net'] / 8.0, 3)
+                pct = (g['melt'] / total_val) * 100.0
             
-            self.tbl_family.setItem(r, 0, QTableWidgetItem(f"👤 {key}"))
-            self.tbl_family.setItem(r, 1, QTableWidgetItem(f"{g['count']} pcs"))
-            self.tbl_family.setItem(r, 2, QTableWidgetItem(f"{g['gross']:.3f} g"))
-            self.tbl_family.setItem(r, 3, QTableWidgetItem(f"{g['net']:.3f} g"))
-            self.tbl_family.setItem(r, 4, QTableWidgetItem(f"{sov:.3f} Pavan"))
+                self.tbl_family.setItem(r, 0, QTableWidgetItem(f"👤 {key}"))
+                self.tbl_family.setItem(r, 1, QTableWidgetItem(f"{g['count']} pcs"))
+                self.tbl_family.setItem(r, 2, QTableWidgetItem(f"{g['gross']:.3f} g"))
+                self.tbl_family.setItem(r, 3, QTableWidgetItem(f"{g['net']:.3f} g"))
+                self.tbl_family.setItem(r, 4, QTableWidgetItem(f"{sov:.3f} Pavan"))
             
-            val_item = QTableWidgetItem(f"₹{g['melt']:,.2f}")
-            val_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            val_item.setForeground(QColor("#4ade80"))
-            self.tbl_family.setItem(r, 5, val_item)
+                val_item = QTableWidgetItem(f"₹{g['melt']:,.2f}")
+                val_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                val_item.setForeground(QColor("#4ade80"))
+                self.tbl_family.setItem(r, 5, val_item)
             
-            pct_item = QTableWidgetItem(f"{pct:.1f}%")
-            pct_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            pct_item.setForeground(QColor("#f59e0b"))
-            self.tbl_family.setItem(r, 6, pct_item)
+                pct_item = QTableWidgetItem(f"{pct:.1f}%")
+                pct_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                pct_item.setForeground(QColor("#f59e0b"))
+                self.tbl_family.setItem(r, 6, pct_item)
 
+        finally:
+            self.tbl_family.setUpdatesEnabled(True)
     def populate_vault_slicer(self, items):
         self.tbl_vault.setRowCount(0)
         total_val = sum(it['live_melt_value'] for it in items) or 1.0
@@ -63205,36 +63213,40 @@ class JewelryGoldPortfolioDialog(QDialog):
             self.tbl_vault.setItem(r, 6, pct_item)
 
     def populate_master_catalog(self, items):
-        self.tbl_master.setRowCount(0)
-        for it in items:
-            r = self.tbl_master.rowCount()
-            self.tbl_master.insertRow(r)
+        self.tbl_master.setUpdatesEnabled(False)
+        try:
+            self.tbl_master.setRowCount(0)
+            for it in items:
+                r = self.tbl_master.rowCount()
+                self.tbl_master.insertRow(r)
             
-            self.tbl_master.setItem(r, 0, QTableWidgetItem(str(it['id'])))
-            self.tbl_master.setItem(r, 1, QTableWidgetItem(it['item_name']))
-            self.tbl_master.setItem(r, 2, QTableWidgetItem(it['brand']))
-            self.tbl_master.setItem(r, 3, QTableWidgetItem(f"{it['metal_type']} {it['purity_karat']}"))
-            self.tbl_master.setItem(r, 4, QTableWidgetItem(f"{it['gross_weight']:.3f} g"))
-            self.tbl_master.setItem(r, 5, QTableWidgetItem(f"{it['stone_weight']:.3f} g"))
-            self.tbl_master.setItem(r, 6, QTableWidgetItem(f"{it['net_weight']:.3f} g"))
-            self.tbl_master.setItem(r, 7, QTableWidgetItem(f"{it['sovereigns']:.3f}"))
+                self.tbl_master.setItem(r, 0, QTableWidgetItem(str(it['id'])))
+                self.tbl_master.setItem(r, 1, QTableWidgetItem(it['item_name']))
+                self.tbl_master.setItem(r, 2, QTableWidgetItem(it['brand']))
+                self.tbl_master.setItem(r, 3, QTableWidgetItem(f"{it['metal_type']} {it['purity_karat']}"))
+                self.tbl_master.setItem(r, 4, QTableWidgetItem(f"{it['gross_weight']:.3f} g"))
+                self.tbl_master.setItem(r, 5, QTableWidgetItem(f"{it['stone_weight']:.3f} g"))
+                self.tbl_master.setItem(r, 6, QTableWidgetItem(f"{it['net_weight']:.3f} g"))
+                self.tbl_master.setItem(r, 7, QTableWidgetItem(f"{it['sovereigns']:.3f}"))
             
-            huid_item = QTableWidgetItem(it['huid_number'] or "-")
-            huid_item.setForeground(QColor("#38bdf8") if it['huid_number'] else QColor("#94a3b8"))
-            self.tbl_master.setItem(r, 8, huid_item)
+                huid_item = QTableWidgetItem(it['huid_number'] or "-")
+                huid_item.setForeground(QColor("#38bdf8") if it['huid_number'] else QColor("#94a3b8"))
+                self.tbl_master.setItem(r, 8, huid_item)
             
-            self.tbl_master.setItem(r, 9, QTableWidgetItem(it['owner']))
-            self.tbl_master.setItem(r, 10, QTableWidgetItem(it['vault_location']))
+                self.tbl_master.setItem(r, 9, QTableWidgetItem(it['owner']))
+                self.tbl_master.setItem(r, 10, QTableWidgetItem(it['vault_location']))
             
-            cost_item = QTableWidgetItem(f"₹{it['purchase_price']:,.2f}")
-            cost_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            self.tbl_master.setItem(r, 11, cost_item)
+                cost_item = QTableWidgetItem(f"₹{it['purchase_price']:,.2f}")
+                cost_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                self.tbl_master.setItem(r, 11, cost_item)
             
-            melt_item = QTableWidgetItem(f"₹{it['live_melt_value']:,.2f}")
-            melt_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            melt_item.setForeground(QColor("#4ade80"))
-            self.tbl_master.setItem(r, 12, melt_item)
+                melt_item = QTableWidgetItem(f"₹{it['live_melt_value']:,.2f}")
+                melt_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                melt_item.setForeground(QColor("#4ade80"))
+                self.tbl_master.setItem(r, 12, melt_item)
 
+        finally:
+            self.tbl_master.setUpdatesEnabled(True)
     def on_master_double_clicked(self, index):
         self.edit_selected_item()
 
@@ -71918,16 +71930,20 @@ class CustomColumnFormulaDialog(AnimatedDialog):
             ("Gross with GST (18%)", "Amount * 1.18"),
             ("Estimated Tax (5%)", "Amount * 0.05")
         ]
-        self.col_table.setRowCount(0)
-        for r, (name, formula) in enumerate(default_cols):
-            self.col_table.insertRow(r)
-            chk = QCheckBox()
-            chk.setChecked(True)
-            chk.setStyleSheet("margin-left: 15px;")
-            self.col_table.setCellWidget(r, 0, chk)
-            self.col_table.setItem(r, 1, QTableWidgetItem(name))
-            self.col_table.setItem(r, 2, QTableWidgetItem(formula))
+        self.col_table.setUpdatesEnabled(False)
+        try:
+            self.col_table.setRowCount(0)
+            for r, (name, formula) in enumerate(default_cols):
+                self.col_table.insertRow(r)
+                chk = QCheckBox()
+                chk.setChecked(True)
+                chk.setStyleSheet("margin-left: 15px;")
+                self.col_table.setCellWidget(r, 0, chk)
+                self.col_table.setItem(r, 1, QTableWidgetItem(name))
+                self.col_table.setItem(r, 2, QTableWidgetItem(formula))
 
+        finally:
+            self.col_table.setUpdatesEnabled(True)
     def _add_custom_formula(self):
         name = self.col_name_input.text().strip()
         formula = self.formula_input.text().strip()
@@ -88888,76 +88904,80 @@ class ModernClosedAccountsDialog(AnimatedDialog):
 
     def display_accounts(self, accounts_list):
         self._filtered_accounts = list(accounts_list)
-        self.table.setRowCount(0)
-        for i, r in enumerate(accounts_list):
-            self.table.insertRow(i)
-            self.table.setRowHeight(i, 44)
-            acc_id = r[0]
-            name = r[1]
-            balance = float(r[2]) if r[2] is not None else 0.0
-            acc_type = r[3] or "Account"
-            currency = r[4] or "INR"
-            init_bal = float(r[5]) if len(r) > 5 and r[5] is not None else 0.0
-            custom_icon = r[9] if len(r) > 9 else None
-            icon = self._type_icon(acc_type, custom_icon)
+        self.table.setUpdatesEnabled(False)
+        try:
+            self.table.setRowCount(0)
+            for i, r in enumerate(accounts_list):
+                self.table.insertRow(i)
+                self.table.setRowHeight(i, 44)
+                acc_id = r[0]
+                name = r[1]
+                balance = float(r[2]) if r[2] is not None else 0.0
+                acc_type = r[3] or "Account"
+                currency = r[4] or "INR"
+                init_bal = float(r[5]) if len(r) > 5 and r[5] is not None else 0.0
+                custom_icon = r[9] if len(r) > 9 else None
+                icon = self._type_icon(acc_type, custom_icon)
 
-            formatted_init = format_currency_with_symbol(init_bal, currency)
-            formatted_bal = format_currency_with_symbol(balance, currency)
+                formatted_init = format_currency_with_symbol(init_bal, currency)
+                formatted_bal = format_currency_with_symbol(balance, currency)
 
-            # ID (Hidden)
-            it_id = QTableWidgetItem(str(acc_id))
-            it_id.setData(Qt.ItemDataRole.UserRole, r)
-            self.table.setItem(i, 0, it_id)
+                # ID (Hidden)
+                it_id = QTableWidgetItem(str(acc_id))
+                it_id.setData(Qt.ItemDataRole.UserRole, r)
+                self.table.setItem(i, 0, it_id)
 
-            # Name with icon
-            it_name = QTableWidgetItem(f"{icon}  {name}")
-            it_name.setToolTip(f"Account: {name}")
-            self.table.setItem(i, 1, it_name)
+                # Name with icon
+                it_name = QTableWidgetItem(f"{icon}  {name}")
+                it_name.setToolTip(f"Account: {name}")
+                self.table.setItem(i, 1, it_name)
 
-            # Type
-            it_type = QTableWidgetItem(acc_type)
-            it_type.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            it_type.setForeground(QColor("#93c5fd"))
-            it_type.setToolTip(f"Type: {acc_type}")
-            self.table.setItem(i, 2, it_type)
+                # Type
+                it_type = QTableWidgetItem(acc_type)
+                it_type.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                it_type.setForeground(QColor("#93c5fd"))
+                it_type.setToolTip(f"Type: {acc_type}")
+                self.table.setItem(i, 2, it_type)
 
-            # Currency
-            it_curr = QTableWidgetItem(currency)
-            it_curr.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            it_curr.setForeground(QColor("#cbd5e1"))
-            it_curr.setToolTip(f"Currency: {currency}")
-            self.table.setItem(i, 3, it_curr)
+                # Currency
+                it_curr = QTableWidgetItem(currency)
+                it_curr.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                it_curr.setForeground(QColor("#cbd5e1"))
+                it_curr.setToolTip(f"Currency: {currency}")
+                self.table.setItem(i, 3, it_curr)
 
-            # Initial Balance
-            it_init = QTableWidgetItem(formatted_init)
-            it_init.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            it_init.setForeground(QColor("#94a3b8"))
-            it_init.setToolTip(f"Opening Balance: {formatted_init}")
-            self.table.setItem(i, 4, it_init)
+                # Initial Balance
+                it_init = QTableWidgetItem(formatted_init)
+                it_init.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                it_init.setForeground(QColor("#94a3b8"))
+                it_init.setToolTip(f"Opening Balance: {formatted_init}")
+                self.table.setItem(i, 4, it_init)
 
-            # Final Balance
-            it_bal = QTableWidgetItem(formatted_bal)
-            it_bal.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            it_bal.setForeground(QColor("#34d399") if balance > 0 else (QColor("#f87171") if balance < 0 else QColor("#cbd5e1")))
-            it_bal.setToolTip(f"Final Balance: {formatted_bal}")
-            self.table.setItem(i, 5, it_bal)
+                # Final Balance
+                it_bal = QTableWidgetItem(formatted_bal)
+                it_bal.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                it_bal.setForeground(QColor("#34d399") if balance > 0 else (QColor("#f87171") if balance < 0 else QColor("#cbd5e1")))
+                it_bal.setToolTip(f"Final Balance: {formatted_bal}")
+                self.table.setItem(i, 5, it_bal)
 
-            # Status
-            it_status = QTableWidgetItem(_t("🗄️ Archived"))
-            it_status.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            it_status.setForeground(QColor("#c084fc"))
-            self.table.setItem(i, 6, it_status)
+                # Status
+                it_status = QTableWidgetItem(_t("🗄️ Archived"))
+                it_status.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                it_status.setForeground(QColor("#c084fc"))
+                self.table.setItem(i, 6, it_status)
 
-        total_n = len(self.accounts)
-        shown_n = len(accounts_list)
-        if hasattr(self, "footer_status_lbl"):
-            self.footer_status_lbl.setText(_t(f"Showing {shown_n} of {total_n} archived account(s)"))
-        if hasattr(self, "count_sub_label"):
-            self.count_sub_label.setText(_t(f"{shown_n} visible with current filters"))
-        if self.table.verticalHeader():
-            self.table.verticalHeader().setVisible(False)
-        self._on_selection_changed()
+            total_n = len(self.accounts)
+            shown_n = len(accounts_list)
+            if hasattr(self, "footer_status_lbl"):
+                self.footer_status_lbl.setText(_t(f"Showing {shown_n} of {total_n} archived account(s)"))
+            if hasattr(self, "count_sub_label"):
+                self.count_sub_label.setText(_t(f"{shown_n} visible with current filters"))
+            if self.table.verticalHeader():
+                self.table.verticalHeader().setVisible(False)
+            self._on_selection_changed()
 
+        finally:
+            self.table.setUpdatesEnabled(True)
     def filter_data(self):
         query = self.search_input.text().strip().lower()
         selected_type = self.type_filter_combo.currentData() if hasattr(self, "type_filter_combo") else "ALL"
@@ -92071,29 +92091,33 @@ class MerchantCleansingDialog(AnimatedDialog):
             if changed:
                 self._pending_cleansings.append((tr_id, raw, clean, conf))
 
-        self.table.setRowCount(0)
-        for row_idx, (tr_id, raw, clean, conf) in enumerate(self._pending_cleansings):
-            self.table.insertRow(row_idx)
-            self.table.setItem(row_idx, 0, QTableWidgetItem(str(tr_id)))
-            self.table.setItem(row_idx, 1, QTableWidgetItem(str(raw)))
+        self.table.setUpdatesEnabled(False)
+        try:
+            self.table.setRowCount(0)
+            for row_idx, (tr_id, raw, clean, conf) in enumerate(self._pending_cleansings):
+                self.table.insertRow(row_idx)
+                self.table.setItem(row_idx, 0, QTableWidgetItem(str(tr_id)))
+                self.table.setItem(row_idx, 1, QTableWidgetItem(str(raw)))
             
-            c_item = QTableWidgetItem(str(clean))
-            c_item.setForeground(QColor("#38bdf8"))
-            c_item.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
-            self.table.setItem(row_idx, 2, c_item)
+                c_item = QTableWidgetItem(str(clean))
+                c_item.setForeground(QColor("#38bdf8"))
+                c_item.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
+                self.table.setItem(row_idx, 2, c_item)
             
-            conf_item = QTableWidgetItem(f"{conf*100:.0f}%")
-            conf_item.setForeground(QColor("#10b981"))
-            conf_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.table.setItem(row_idx, 3, conf_item)
+                conf_item = QTableWidgetItem(f"{conf*100:.0f}%")
+                conf_item.setForeground(QColor("#10b981"))
+                conf_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.table.setItem(row_idx, 3, conf_item)
 
-        if self._pending_cleansings:
-            self.status_lbl.setText(f"Found {len(self._pending_cleansings)} transaction descriptions ready for normalization.")
-            self.apply_btn.setEnabled(True)
-        else:
-            self.status_lbl.setText("✓ All merchant descriptions in your ledger are already clean and normalized!")
-            self.apply_btn.setEnabled(False)
+            if self._pending_cleansings:
+                self.status_lbl.setText(f"Found {len(self._pending_cleansings)} transaction descriptions ready for normalization.")
+                self.apply_btn.setEnabled(True)
+            else:
+                self.status_lbl.setText("✓ All merchant descriptions in your ledger are already clean and normalized!")
+                self.apply_btn.setEnabled(False)
 
+        finally:
+            self.table.setUpdatesEnabled(True)
     def _apply_cleansing(self):
         updated = 0
         for tr_id, raw, clean, conf in self._pending_cleansings:
@@ -105707,48 +105731,52 @@ class TransactionDialog(AnimatedDialog):
             submessage="Drag & drop or click 'Add' to attach receipts or documents."
         )
 
-        self.attachments_table.setRowCount(0)
-        row = 0
-        for att in self._attachments_state:
-            if att.get("to_delete"):
-                continue
+        self.attachments_table.setUpdatesEnabled(False)
+        try:
+            self.attachments_table.setRowCount(0)
+            row = 0
+            for att in self._attachments_state:
+                if att.get("to_delete"):
+                    continue
             
-            self.attachments_table.insertRow(row)
-            name_item = QTableWidgetItem(att["filename"])
-            try:
-                name_item.setData(Qt.ItemDataRole.UserRole, att)
-            except Exception:
-                pass
-            self.attachments_table.setItem(row, 0, name_item)
+                self.attachments_table.insertRow(row)
+                name_item = QTableWidgetItem(att["filename"])
+                try:
+                    name_item.setData(Qt.ItemDataRole.UserRole, att)
+                except Exception:
+                    pass
+                self.attachments_table.setItem(row, 0, name_item)
             
-            # Size
-            sz = att["size_bytes"]
-            if sz < 1024:
-                sz_str = f"{sz} B"
-            elif sz < 1024*1024:
-                sz_str = f"{sz/1024:.1f} KB"
-            else:
-                sz_str = f"{sz/(1024*1024):.1f} MB"
-            self.attachments_table.setItem(row, 1, QTableWidgetItem(sz_str))
+                # Size
+                sz = att["size_bytes"]
+                if sz < 1024:
+                    sz_str = f"{sz} B"
+                elif sz < 1024*1024:
+                    sz_str = f"{sz/1024:.1f} KB"
+                else:
+                    sz_str = f"{sz/(1024*1024):.1f} MB"
+                self.attachments_table.setItem(row, 1, QTableWidgetItem(sz_str))
             
-            # Status / Actions
-            status_widget = QWidget()
-            status_layout = QHBoxLayout(status_widget)
-            status_layout.setContentsMargins(2, 2, 2, 2)
-            status_layout.setSpacing(5)            
-            state_lbl = QLabel(_t("New") if att.get("is_new") else "Stored")
-            state_lbl.setStyleSheet("color: #aaaaaa; font-size: 10px;")
-            status_layout.addWidget(state_lbl)            
-            del_btn = QPushButton(_t("🗑️"))
-            del_btn.setFixedSize(24, 24)
-            del_btn.setToolTip(_t("Remove Attachment"))
-            del_btn.clicked.connect(lambda checked, a=att: self._remove_attachment(a))
-            status_layout.addWidget(del_btn)
-            status_layout.addStretch()
+                # Status / Actions
+                status_widget = QWidget()
+                status_layout = QHBoxLayout(status_widget)
+                status_layout.setContentsMargins(2, 2, 2, 2)
+                status_layout.setSpacing(5)            
+                state_lbl = QLabel(_t("New") if att.get("is_new") else "Stored")
+                state_lbl.setStyleSheet("color: #aaaaaa; font-size: 10px;")
+                status_layout.addWidget(state_lbl)            
+                del_btn = QPushButton(_t("🗑️"))
+                del_btn.setFixedSize(24, 24)
+                del_btn.setToolTip(_t("Remove Attachment"))
+                del_btn.clicked.connect(lambda checked, a=att: self._remove_attachment(a))
+                status_layout.addWidget(del_btn)
+                status_layout.addStretch()
             
-            self.attachments_table.setCellWidget(row, 2, status_widget)
-            row += 1
+                self.attachments_table.setCellWidget(row, 2, status_widget)
+                row += 1
 
+        finally:
+            self.attachments_table.setUpdatesEnabled(True)
     def _remove_attachment(self, att_obj):
         if att_obj.get("is_new"):
             self._attachments_state.remove(att_obj)
@@ -119896,18 +119924,22 @@ class FdRdTrackerPage(QWidget):
     def _load(self):
         rows = self.db.get_reminders(active_only=False) or []
         rows = [r for r in rows if (r[2] or "").upper() in ("FD", "RD")]
-        self.table.setRowCount(0)
-        for i, r in enumerate(rows):
-            self.table.insertRow(i)
-            rid, title, kind, acc, due_date, due_time, is_active, last_trig = r
-            self.table.setItem(i, 0, QTableWidgetItem(str(rid)))
-            self.table.setItem(i, 1, QTableWidgetItem(title or ""))
-            self.table.setItem(i, 2, QTableWidgetItem(kind or ""))
-            self.table.setItem(i, 3, QTableWidgetItem(acc or ""))
-            self.table.setItem(i, 4, QTableWidgetItem(format_display_date(due_date) if due_date else ""))
-            self.table.setItem(i, 5, QTableWidgetItem(due_time or ""))
-        self.table.setColumnHidden(0, True)
+        self.table.setUpdatesEnabled(False)
+        try:
+            self.table.setRowCount(0)
+            for i, r in enumerate(rows):
+                self.table.insertRow(i)
+                rid, title, kind, acc, due_date, due_time, is_active, last_trig = r
+                self.table.setItem(i, 0, QTableWidgetItem(str(rid)))
+                self.table.setItem(i, 1, QTableWidgetItem(title or ""))
+                self.table.setItem(i, 2, QTableWidgetItem(kind or ""))
+                self.table.setItem(i, 3, QTableWidgetItem(acc or ""))
+                self.table.setItem(i, 4, QTableWidgetItem(format_display_date(due_date) if due_date else ""))
+                self.table.setItem(i, 5, QTableWidgetItem(due_time or ""))
+            self.table.setColumnHidden(0, True)
 
+        finally:
+            self.table.setUpdatesEnabled(True)
     def _add(self):
         class AddFdRdReminderDialog(AnimatedDialog):
             def __init__(self, parent=None):
@@ -120120,16 +120152,20 @@ class WarrantyTrackerPage(QWidget):
     def _load(self):
         rows = self.db.get_reminders(active_only=False) or []
         rows = [r for r in rows if (r[2] or "").upper() == "WARRANTY"]
-        self.table.setRowCount(0)
-        for i, r in enumerate(rows):
-            self.table.insertRow(i)
-            rid, title, kind, acc, due_date, due_time, is_active, last_trig = r
-            self.table.setItem(i, 0, QTableWidgetItem(str(rid)))
-            self.table.setItem(i, 1, QTableWidgetItem(title or ""))
-            self.table.setItem(i, 2, QTableWidgetItem(acc or ""))
-            self.table.setItem(i, 3, QTableWidgetItem(format_display_date(due_date) if due_date else ""))
-            self.table.setItem(i, 4, QTableWidgetItem(due_time or ""))
-        self.table.setColumnHidden(0, True)
+        self.table.setUpdatesEnabled(False)
+        try:
+            self.table.setRowCount(0)
+            for i, r in enumerate(rows):
+                self.table.insertRow(i)
+                rid, title, kind, acc, due_date, due_time, is_active, last_trig = r
+                self.table.setItem(i, 0, QTableWidgetItem(str(rid)))
+                self.table.setItem(i, 1, QTableWidgetItem(title or ""))
+                self.table.setItem(i, 2, QTableWidgetItem(acc or ""))
+                self.table.setItem(i, 3, QTableWidgetItem(format_display_date(due_date) if due_date else ""))
+                self.table.setItem(i, 4, QTableWidgetItem(due_time or ""))
+            self.table.setColumnHidden(0, True)
+        finally:
+            self.table.setUpdatesEnabled(True)
     def _add(self):
         # Using a custom dialog instead of multiple QInputDialogs for better UI
         class AddWarrantyDialog(AnimatedDialog):
@@ -122205,59 +122241,63 @@ class Form15GHComplianceDialog(AnimatedDialog):
 
         # 4. Populate Registry Table
         records = self.db.get_form_15gh_records(fy_year=fy) if hasattr(self.db, "get_form_15gh_records") else []
-        self.reg_table.setRowCount(0)
-        for i, r in enumerate(records):
-            # r: id, bank_name, fy_year, form_type, taxpayer_name, pan_number, estimated_interest, status, submission_date, acknowledgement_uin, notes
-            self.reg_table.insertRow(i)
-            self.reg_table.setItem(i, 0, QTableWidgetItem(str(r[0])))
+        self.reg_table.setUpdatesEnabled(False)
+        try:
+            self.reg_table.setRowCount(0)
+            for i, r in enumerate(records):
+                # r: id, bank_name, fy_year, form_type, taxpayer_name, pan_number, estimated_interest, status, submission_date, acknowledgement_uin, notes
+                self.reg_table.insertRow(i)
+                self.reg_table.setItem(i, 0, QTableWidgetItem(str(r[0])))
             
-            it_bank = QTableWidgetItem(str(r[1] or ""))
-            it_bank.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-            self.reg_table.setItem(i, 1, it_bank)
+                it_bank = QTableWidgetItem(str(r[1] or ""))
+                it_bank.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+                self.reg_table.setItem(i, 1, it_bank)
             
-            it_fy = QTableWidgetItem(str(r[2] or ""))
-            it_fy.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.reg_table.setItem(i, 2, it_fy)
+                it_fy = QTableWidgetItem(str(r[2] or ""))
+                it_fy.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.reg_table.setItem(i, 2, it_fy)
             
-            it_form = QTableWidgetItem(str(r[3] or ""))
-            it_form.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.reg_table.setItem(i, 3, it_form)
+                it_form = QTableWidgetItem(str(r[3] or ""))
+                it_form.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.reg_table.setItem(i, 3, it_form)
             
-            it_decl = QTableWidgetItem(str(r[4] or ""))
-            it_decl.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-            self.reg_table.setItem(i, 4, it_decl)
+                it_decl = QTableWidgetItem(str(r[4] or ""))
+                it_decl.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+                self.reg_table.setItem(i, 4, it_decl)
             
-            it_pan = QTableWidgetItem(str(r[5] or ""))
-            it_pan.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.reg_table.setItem(i, 5, it_pan)
+                it_pan = QTableWidgetItem(str(r[5] or ""))
+                it_pan.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.reg_table.setItem(i, 5, it_pan)
             
-            item_rint = QTableWidgetItem(format_currency_with_symbol(r[6] or 0.0, base_cur))
-            item_rint.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            self.reg_table.setItem(i, 6, item_rint)
+                item_rint = QTableWidgetItem(format_currency_with_symbol(r[6] or 0.0, base_cur))
+                item_rint.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                self.reg_table.setItem(i, 6, item_rint)
             
-            st_text = str(r[7] or "Pending")
-            st_cell = QLabel(_t(st_text))
-            if st_text in ("Acknowledged", "Submitted"):
-                st_cell.setStyleSheet("color: #81C784; font-weight: bold; font-size: 11px; padding: 2px 6px;")
-            else:
-                st_cell.setStyleSheet("color: #FFB74D; font-weight: bold; font-size: 11px; padding: 2px 6px;")
-            st_cell.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.reg_table.setCellWidget(i, 7, st_cell)
+                st_text = str(r[7] or "Pending")
+                st_cell = QLabel(_t(st_text))
+                if st_text in ("Acknowledged", "Submitted"):
+                    st_cell.setStyleSheet("color: #81C784; font-weight: bold; font-size: 11px; padding: 2px 6px;")
+                else:
+                    st_cell.setStyleSheet("color: #FFB74D; font-weight: bold; font-size: 11px; padding: 2px 6px;")
+                st_cell.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.reg_table.setCellWidget(i, 7, st_cell)
             
-            it_dt = QTableWidgetItem(format_display_date(r[8]) if r[8] else "-")
-            it_dt.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.reg_table.setItem(i, 8, it_dt)
+                it_dt = QTableWidgetItem(format_display_date(r[8]) if r[8] else "-")
+                it_dt.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.reg_table.setItem(i, 8, it_dt)
             
-            it_uin = QTableWidgetItem(str(r[9] or "-"))
-            it_uin.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-            self.reg_table.setItem(i, 9, it_uin)
+                it_uin = QTableWidgetItem(str(r[9] or "-"))
+                it_uin.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+                self.reg_table.setItem(i, 9, it_uin)
             
-        self.reg_table.setColumnHidden(0, True)
+            self.reg_table.setColumnHidden(0, True)
 
-        # 5. Update Countdown Timeline
-        self._update_countdown_timeline()
-        self._update_declaration_preview()
+            # 5. Update Countdown Timeline
+            self._update_countdown_timeline()
+            self._update_declaration_preview()
 
+        finally:
+            self.reg_table.setUpdatesEnabled(True)
     def _update_countdown_timeline(self):
         today = datetime.date.today()
         # Q1: June 30, Q2: Sept 30, Q3: Dec 31, Q4: March 31
@@ -125954,36 +125994,40 @@ class SubscriptionsWidget(QWidget):
 
     def _load_inflation_alerts(self):
         alerts = ShrinkflationSentinelEngine.detect_price_hikes(self.db)
-        self.inflation_table.setRowCount(0)
-        for i, alt in enumerate(alerts):
-            self.inflation_table.insertRow(i)
-            t_name = QTableWidgetItem(f"{alt['name']}")
-            t_old = QTableWidgetItem(f"₹{alt['old_price']:,.2f}")
-            t_new = QTableWidgetItem(f"₹{alt['new_price']:,.2f}")
-            t_hike = QTableWidgetItem(f"+{alt['hike_pct']}%")
-            t_imp = QTableWidgetItem(f"+₹{alt['annual_burden']:,.2f}/yr")
-            t_sev = QTableWidgetItem(alt['severity'])
+        self.inflation_table.setUpdatesEnabled(False)
+        try:
+            self.inflation_table.setRowCount(0)
+            for i, alt in enumerate(alerts):
+                self.inflation_table.insertRow(i)
+                t_name = QTableWidgetItem(f"{alt['name']}")
+                t_old = QTableWidgetItem(f"₹{alt['old_price']:,.2f}")
+                t_new = QTableWidgetItem(f"₹{alt['new_price']:,.2f}")
+                t_hike = QTableWidgetItem(f"+{alt['hike_pct']}%")
+                t_imp = QTableWidgetItem(f"+₹{alt['annual_burden']:,.2f}/yr")
+                t_sev = QTableWidgetItem(alt['severity'])
             
-            t_old.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            t_new.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            t_hike.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            t_imp.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            t_sev.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                t_old.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                t_new.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                t_hike.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                t_imp.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                t_sev.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             
-            if alt['severity'] == "CRITICAL HIKE":
-                t_hike.setForeground(QColor("#ef4444"))
-                t_sev.setForeground(QColor("#ef4444"))
-            else:
-                t_hike.setForeground(QColor("#f59e0b"))
-                t_sev.setForeground(QColor("#f59e0b"))
+                if alt['severity'] == "CRITICAL HIKE":
+                    t_hike.setForeground(QColor("#ef4444"))
+                    t_sev.setForeground(QColor("#ef4444"))
+                else:
+                    t_hike.setForeground(QColor("#f59e0b"))
+                    t_sev.setForeground(QColor("#f59e0b"))
                 
-            self.inflation_table.setItem(i, 0, t_name)
-            self.inflation_table.setItem(i, 1, t_old)
-            self.inflation_table.setItem(i, 2, t_new)
-            self.inflation_table.setItem(i, 3, t_hike)
-            self.inflation_table.setItem(i, 4, t_imp)
-            self.inflation_table.setItem(i, 5, t_sev)
+                self.inflation_table.setItem(i, 0, t_name)
+                self.inflation_table.setItem(i, 1, t_old)
+                self.inflation_table.setItem(i, 2, t_new)
+                self.inflation_table.setItem(i, 3, t_hike)
+                self.inflation_table.setItem(i, 4, t_imp)
+                self.inflation_table.setItem(i, 5, t_sev)
 
+        finally:
+            self.inflation_table.setUpdatesEnabled(True)
     def _open_sentinel_diagnostics(self):
         dlg = InflationSentinelDialog(self.db, self)
         dlg.exec()
@@ -126038,36 +126082,40 @@ class SubscriptionsWidget(QWidget):
         self.history_subtitle.setText(_t("Tracking price changes over time"))
         
         history = self.db.get_subscription_price_history(sid)
-        self.history_table.setRowCount(0)
+        self.history_table.setUpdatesEnabled(False)
+        try:
+            self.history_table.setRowCount(0)
         
-        if not history:
-            self.history_subtitle.setText(_t("No price changes recorded yet."))
-            return
+            if not history:
+                self.history_subtitle.setText(_t("No price changes recorded yet."))
+                return
             
-        sym = get_currency_symbol('INR')
-        for i, (old_amt, new_amt, cdate) in enumerate(history):
-            self.history_table.insertRow(i)
+            sym = get_currency_symbol('INR')
+            for i, (old_amt, new_amt, cdate) in enumerate(history):
+                self.history_table.insertRow(i)
             
-            # Format date (strip seconds if too long)
-            d_item = QTableWidgetItem(format_display_date(cdate.split(' ')[0]))
-            d_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                # Format date (strip seconds if too long)
+                d_item = QTableWidgetItem(format_display_date(cdate.split(' ')[0]))
+                d_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             
-            o_item = QTableWidgetItem(f"{sym} {old_amt:,.2f}")
-            o_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                o_item = QTableWidgetItem(f"{sym} {old_amt:,.2f}")
+                o_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             
-            n_item = QTableWidgetItem(f"{sym} {new_amt:,.2f}")
-            n_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                n_item = QTableWidgetItem(f"{sym} {new_amt:,.2f}")
+                n_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             
-            # Color coding for price change
-            if new_amt > old_amt:
-                n_item.setForeground(QColor("#ff5252")) # Red for increase
-            elif new_amt < old_amt:
-                n_item.setForeground(QColor("#4caf50")) # Green for decrease
+                # Color coding for price change
+                if new_amt > old_amt:
+                    n_item.setForeground(QColor("#ff5252")) # Red for increase
+                elif new_amt < old_amt:
+                    n_item.setForeground(QColor("#4caf50")) # Green for decrease
             
-            self.history_table.setItem(i, 0, d_item)
-            self.history_table.setItem(i, 1, o_item)
-            self.history_table.setItem(i, 2, n_item)
+                self.history_table.setItem(i, 0, d_item)
+                self.history_table.setItem(i, 1, o_item)
+                self.history_table.setItem(i, 2, n_item)
 
+        finally:
+            self.history_table.setUpdatesEnabled(True)
     def _refresh_subs(self):
         while self.grid_layout.count():
             child = self.grid_layout.takeAt(0)
@@ -136308,61 +136356,65 @@ class AICategorizationWidget(QWidget):
 
     def _populate_table(self, threshold):
         filtered = [s for s in self.current_suggestions if s["confidence"] >= threshold]
-        self.table.setRowCount(0)
+        self.table.setUpdatesEnabled(False)
+        try:
+            self.table.setRowCount(0)
         
-        if not filtered:
-            self.apply_btn.setEnabled(False)
-            self.apply_btn.setStyleSheet("padding: 8px 20px; background: #334155; color: white; border-radius: 8px;")
-            self.learn_lbl.setText(_t(f"No items found above {int(threshold*100)}% threshold. Lower slider to see more suggestions."))
-            return
+            if not filtered:
+                self.apply_btn.setEnabled(False)
+                self.apply_btn.setStyleSheet("padding: 8px 20px; background: #334155; color: white; border-radius: 8px;")
+                self.learn_lbl.setText(_t(f"No items found above {int(threshold*100)}% threshold. Lower slider to see more suggestions."))
+                return
 
-        self.apply_btn.setEnabled(True)
-        self.apply_btn.setStyleSheet("padding: 8px 20px; background: #10b981; color: white; border-radius: 8px; font-weight: bold;")
-        self.learn_lbl.setText(_t(f"Found {len(filtered)} transactions ready for AI Auto-Categorization ({self.classifier.trained_sample_count} learned)"))
+            self.apply_btn.setEnabled(True)
+            self.apply_btn.setStyleSheet("padding: 8px 20px; background: #10b981; color: white; border-radius: 8px; font-weight: bold;")
+            self.learn_lbl.setText(_t(f"Found {len(filtered)} transactions ready for AI Auto-Categorization ({self.classifier.trained_sample_count} learned)"))
 
-        for row, item in enumerate(filtered):
-            self.table.insertRow(row)
+            for row, item in enumerate(filtered):
+                self.table.insertRow(row)
             
-            # ID
-            id_item = QTableWidgetItem(str(item["id"]))
-            id_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.table.setItem(row, 0, id_item)
+                # ID
+                id_item = QTableWidgetItem(str(item["id"]))
+                id_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.table.setItem(row, 0, id_item)
             
-            # Description
-            desc_item = QTableWidgetItem(str(item["description"]))
-            self.table.setItem(row, 1, desc_item)
+                # Description
+                desc_item = QTableWidgetItem(str(item["description"]))
+                self.table.setItem(row, 1, desc_item)
             
-            # Amount
-            amt_val = float(item["amount"])
-            amt_item = QTableWidgetItem(f"₹{amt_val:,.2f}")
-            amt_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            self.table.setItem(row, 2, amt_item)
+                # Amount
+                amt_val = float(item["amount"])
+                amt_item = QTableWidgetItem(f"₹{amt_val:,.2f}")
+                amt_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                self.table.setItem(row, 2, amt_item)
             
-            # Current Category
-            cur_item = QTableWidgetItem(str(item["current_category"]))
-            cur_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            cur_item.setForeground(QColor("#94a3b8"))
-            self.table.setItem(row, 3, cur_item)
+                # Current Category
+                cur_item = QTableWidgetItem(str(item["current_category"]))
+                cur_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                cur_item.setForeground(QColor("#94a3b8"))
+                self.table.setItem(row, 3, cur_item)
             
-            # Suggested Category
-            sug_item = QTableWidgetItem(str(item["suggested_category"]))
-            sug_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            sug_item.setForeground(QColor("#38bdf8"))
-            sug_item.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
-            self.table.setItem(row, 4, sug_item)
+                # Suggested Category
+                sug_item = QTableWidgetItem(str(item["suggested_category"]))
+                sug_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                sug_item.setForeground(QColor("#38bdf8"))
+                sug_item.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
+                self.table.setItem(row, 4, sug_item)
             
-            # Confidence
-            conf_val = item["confidence"] * 100.0
-            conf_item = QTableWidgetItem(f"{conf_val:.1f}%")
-            conf_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            if conf_val >= 90:
-                conf_item.setForeground(QColor("#10b981"))
-            elif conf_val >= 75:
-                conf_item.setForeground(QColor("#38bdf8"))
-            else:
-                conf_item.setForeground(QColor("#f59e0b"))
-            self.table.setItem(row, 5, conf_item)
+                # Confidence
+                conf_val = item["confidence"] * 100.0
+                conf_item = QTableWidgetItem(f"{conf_val:.1f}%")
+                conf_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                if conf_val >= 90:
+                    conf_item.setForeground(QColor("#10b981"))
+                elif conf_val >= 75:
+                    conf_item.setForeground(QColor("#38bdf8"))
+                else:
+                    conf_item.setForeground(QColor("#f59e0b"))
+                self.table.setItem(row, 5, conf_item)
 
+        finally:
+            self.table.setUpdatesEnabled(True)
     def _apply_all_suggestions(self):
         thresh = self.threshold_slider.value() / 100.0
         filtered = [s for s in self.current_suggestions if s["confidence"] >= thresh]
@@ -137366,19 +137418,23 @@ class LoanAmortizationWidget(QWidget):
             self.roi_lbl.setText(f"{_t("Acceleration ROI:")} {roi:.1f}%")
 
             # Table Update
-            self.table.setRowCount(0)
-            # Show all or subset
-            display_step = max(1, len(schedule) // 50)
-            for i, row in enumerate(schedule):
-                if i % display_step != 0 and i != len(schedule)-1: continue
-                r_idx = self.table.rowCount()
-                self.table.insertRow(r_idx)
-                self.table.setItem(r_idx, 0, QTableWidgetItem(str(row["month"])))
-                self.table.setItem(r_idx, 1, QTableWidgetItem(f"₹{row['payment']:,.0f}"))
-                self.table.setItem(r_idx, 2, QTableWidgetItem(f"₹{row['principal']:,.0f}"))
-                self.table.setItem(r_idx, 3, QTableWidgetItem(f"₹{row['interest']:,.0f}"))
-                self.table.setItem(r_idx, 4, QTableWidgetItem(f"₹{row['balance']:,.0f}"))
+            self.table.setUpdatesEnabled(False)
+            try:
+                self.table.setRowCount(0)
+                # Show all or subset
+                display_step = max(1, len(schedule) // 50)
+                for i, row in enumerate(schedule):
+                    if i % display_step != 0 and i != len(schedule)-1: continue
+                    r_idx = self.table.rowCount()
+                    self.table.insertRow(r_idx)
+                    self.table.setItem(r_idx, 0, QTableWidgetItem(str(row["month"])))
+                    self.table.setItem(r_idx, 1, QTableWidgetItem(f"₹{row['payment']:,.0f}"))
+                    self.table.setItem(r_idx, 2, QTableWidgetItem(f"₹{row['principal']:,.0f}"))
+                    self.table.setItem(r_idx, 3, QTableWidgetItem(f"₹{row['interest']:,.0f}"))
+                    self.table.setItem(r_idx, 4, QTableWidgetItem(f"₹{row['balance']:,.0f}"))
                 
+            finally:
+                self.table.setUpdatesEnabled(True)
         except Exception as e:
             print(f"Calc Error: {e}")
 
@@ -144963,44 +145019,48 @@ class FinancialDeskHub(QWidget):
             self.bb_prog_percent.setStyleSheet("color: #81C784; font-weight: bold; font-size: 12px;")
             
         # Table
-        self.bb_table.setRowCount(0)
-        for idx, p in enumerate(plans):
-            self.bb_table.insertRow(idx)
-            self.bb_table.setItem(idx, 0, QTableWidgetItem(str(p[0])))
-            self.bb_table.setItem(idx, 1, QTableWidgetItem(f"{p[1]} ({p[2]})"))
-            self.bb_table.setItem(idx, 2, QTableWidgetItem(f"{p[5]:.0f} Mbps"))
-            self.bb_table.setItem(idx, 3, QTableWidgetItem(f"{p[6]:,.0f} GB"))
-            self.bb_table.setItem(idx, 4, QTableWidgetItem(f"{p[8]:,.1f} GB"))
+        self.bb_table.setUpdatesEnabled(False)
+        try:
+            self.bb_table.setRowCount(0)
+            for idx, p in enumerate(plans):
+                self.bb_table.insertRow(idx)
+                self.bb_table.setItem(idx, 0, QTableWidgetItem(str(p[0])))
+                self.bb_table.setItem(idx, 1, QTableWidgetItem(f"{p[1]} ({p[2]})"))
+                self.bb_table.setItem(idx, 2, QTableWidgetItem(f"{p[5]:.0f} Mbps"))
+                self.bb_table.setItem(idx, 3, QTableWidgetItem(f"{p[6]:,.0f} GB"))
+                self.bb_table.setItem(idx, 4, QTableWidgetItem(f"{p[8]:,.1f} GB"))
             
-            p_rem = max(0.0, float(p[6] or 0) - float(p[8] or 0))
-            self.bb_table.setItem(idx, 5, QTableWidgetItem(f"{p_rem:,.1f} GB"))
-            self.bb_table.setItem(idx, 6, QTableWidgetItem(f"₹{p[3]:,.0f}"))
-            self.bb_table.setItem(idx, 7, QTableWidgetItem(f"Day {p[4]}"))
+                p_rem = max(0.0, float(p[6] or 0) - float(p[8] or 0))
+                self.bb_table.setItem(idx, 5, QTableWidgetItem(f"{p_rem:,.1f} GB"))
+                self.bb_table.setItem(idx, 6, QTableWidgetItem(f"₹{p[3]:,.0f}"))
+                self.bb_table.setItem(idx, 7, QTableWidgetItem(f"Day {p[4]}"))
             
-            # Action buttons
-            act_w = QWidget()
-            act_l = QHBoxLayout(act_w)
-            act_l.setContentsMargins(4, 2, 4, 2)
-            act_l.setSpacing(6)
+                # Action buttons
+                act_w = QWidget()
+                act_l = QHBoxLayout(act_w)
+                act_l.setContentsMargins(4, 2, 4, 2)
+                act_l.setSpacing(6)
             
-            e_btn = QPushButton("✏️")
-            e_btn.setFixedSize(28, 24)
-            e_btn.setToolTip("Edit Plan")
-            e_btn.setStyleSheet("background: rgba(255,255,255,0.1); border-radius: 4px;")
-            e_btn.clicked.connect(lambda ch, plan_item=p: self._add_broadband_plan_dialog(plan_item))
+                e_btn = QPushButton("✏️")
+                e_btn.setFixedSize(28, 24)
+                e_btn.setToolTip("Edit Plan")
+                e_btn.setStyleSheet("background: rgba(255,255,255,0.1); border-radius: 4px;")
+                e_btn.clicked.connect(lambda ch, plan_item=p: self._add_broadband_plan_dialog(plan_item))
             
-            d_btn = QPushButton("🗑️")
-            d_btn.setFixedSize(28, 24)
-            d_btn.setToolTip("Delete Plan")
-            d_btn.setStyleSheet("background: rgba(239, 68, 68, 0.2); border-radius: 4px; color: #ef4444;")
-            d_btn.clicked.connect(lambda ch, pid=p[0]: self._delete_broadband_plan(pid))
+                d_btn = QPushButton("🗑️")
+                d_btn.setFixedSize(28, 24)
+                d_btn.setToolTip("Delete Plan")
+                d_btn.setStyleSheet("background: rgba(239, 68, 68, 0.2); border-radius: 4px; color: #ef4444;")
+                d_btn.clicked.connect(lambda ch, pid=p[0]: self._delete_broadband_plan(pid))
             
-            act_l.addWidget(e_btn)
-            act_l.addWidget(d_btn)
-            self.bb_table.setCellWidget(idx, 8, act_w)
+                act_l.addWidget(e_btn)
+                act_l.addWidget(d_btn)
+                self.bb_table.setCellWidget(idx, 8, act_w)
             
-        self.bb_table.setColumnHidden(0, True)
+            self.bb_table.setColumnHidden(0, True)
 
+        finally:
+            self.bb_table.setUpdatesEnabled(True)
     def _add_broadband_plan_dialog(self, plan=None):
         dlg = BroadbandPlanDialog(self.db, self, plan=plan)
         if dlg.exec() == QDialog.DialogCode.Accepted:
