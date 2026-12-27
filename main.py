@@ -1294,7 +1294,7 @@ TRANSLATIONS = {
         "APR Interest Rate (%):": "APR Interest Rate (%):",
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration ROI:": "Acceleration ROI:",
         "Account (optional)": "Account (optional)",
@@ -1592,7 +1592,7 @@ TRANSLATIONS = {
         "Delete the selected warranty record from the database": "Delete the selected warranty record from the database",
         "Description / Payee": "Description / Payee",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -4037,7 +4037,7 @@ TRANSLATIONS = {
         "APR Interest Rate (%):": "APR Interest Rate (%):",
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration ROI:": "Acceleration ROI:",
         "Account (optional)": "Account (optional)",
@@ -4335,7 +4335,7 @@ TRANSLATIONS = {
         "Delete the selected warranty record from the database": "Delete the selected warranty record from the database",
         "Description / Payee": "Description / Payee",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -6427,7 +6427,7 @@ TRANSLATIONS = {
         "APR Interest Rate (%):": "APR Interest Rate (%):",
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration Benefit": "Acceleration Benefit",
         "Acceleration ROI:": "Acceleration ROI:",
@@ -6791,7 +6791,7 @@ TRANSLATIONS = {
         "Deposited": "Deposited",
         "Description / Payee": "Description / Payee",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -9411,7 +9411,7 @@ TRANSLATIONS = {
         "APR Interest Rate (%):": "APR Interest Rate (%):",
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration ROI:": "ROI d’accélération :",
         "Account (optional)": "Account (optional)",
@@ -9712,7 +9712,7 @@ TRANSLATIONS = {
         "Description / Payee": "Description / Payee",
         "Description:": "Description :",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -12160,7 +12160,7 @@ TRANSLATIONS = {
         "APR Interest Rate (%):": "APR Interest Rate (%):",
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration ROI:": "Beschleunigter ROI :",
         "Account (optional)": "Account (optional)",
@@ -12458,7 +12458,7 @@ TRANSLATIONS = {
         "Delete the selected warranty record from the database": "Delete the selected warranty record from the database",
         "Description / Payee": "Description / Payee",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -14884,7 +14884,7 @@ TRANSLATIONS = {
         "APR Interest Rate (%):": "APR Interest Rate (%):",
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration ROI:": "Επιταχυνόμενο ROI :",
         "Account (optional)": "Account (optional)",
@@ -15184,7 +15184,7 @@ TRANSLATIONS = {
         "Delete the selected warranty record from the database": "Delete the selected warranty record from the database",
         "Description / Payee": "Description / Payee",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -17633,7 +17633,7 @@ TRANSLATIONS = {
         "APR Interest Rate (%):": "APR Interest Rate (%):",
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration ROI:": "त्वरित ROI :",
         "Account (optional)": "Account (optional)",
@@ -17933,7 +17933,7 @@ TRANSLATIONS = {
         "Delete the selected warranty record from the database": "Delete the selected warranty record from the database",
         "Description / Payee": "Description / Payee",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -20362,7 +20362,7 @@ TRANSLATIONS = {
         "APR Interest Rate (%):": "APR Interest Rate (%):",
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration ROI:": "ROI percepatan :",
         "Account (optional)": "Account (optional)",
@@ -20661,7 +20661,7 @@ TRANSLATIONS = {
         "Delete the selected warranty record from the database": "Delete the selected warranty record from the database",
         "Description / Payee": "Description / Payee",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -23105,7 +23105,7 @@ TRANSLATIONS = {
         "APR Interest Rate (%):": "APR Interest Rate (%):",
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration ROI:": "ROI accelerato :",
         "Account (optional)": "Account (optional)",
@@ -23403,7 +23403,7 @@ TRANSLATIONS = {
         "Delete the selected warranty record from the database": "Delete the selected warranty record from the database",
         "Description / Payee": "Description / Payee",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -25824,7 +25824,7 @@ TRANSLATIONS = {
         "APR Interest Rate (%):": "APR Interest Rate (%):",
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration Benefit": "Acceleration Benefit",
         "Acceleration ROI:": "加速ROI :",
@@ -26125,7 +26125,7 @@ TRANSLATIONS = {
         "Delete the selected warranty record from the database": "Delete the selected warranty record from the database",
         "Description / Payee": "Description / Payee",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -28580,7 +28580,7 @@ TRANSLATIONS = {
         "APR Interest Rate (%):": "APR Interest Rate (%):",
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration ROI:": "ವೇಗವಾದ ROI :",
         "Account (optional)": "Account (optional)",
@@ -28878,7 +28878,7 @@ TRANSLATIONS = {
         "Delete the selected warranty record from the database": "Delete the selected warranty record from the database",
         "Description / Payee": "Description / Payee",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -31285,7 +31285,7 @@ TRANSLATIONS = {
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
         "Abinesh Personal Finance Tracker": "Abinesh Personal Finance Tracker",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration ROI:": "가속 ROI :",
         "Account (optional)": "Account (optional)",
@@ -31588,7 +31588,7 @@ TRANSLATIONS = {
         "Description / Payee": "Description / Payee",
         "Description:": "설명 :",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -34019,7 +34019,7 @@ TRANSLATIONS = {
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
         "Abinesh Personal Finance Tracker": "Abinesh Personal Finance Tracker",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration ROI:": "വേഗതയുള്ള ROI :",
         "Account (optional)": "Account (optional)",
@@ -34319,7 +34319,7 @@ TRANSLATIONS = {
         "Delete the selected warranty record from the database": "Delete the selected warranty record from the database",
         "Description / Payee": "Description / Payee",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -36766,7 +36766,7 @@ TRANSLATIONS = {
         "APR Interest Rate (%):": "APR Interest Rate (%):",
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration ROI:": "वेगवान ROI :",
         "Account (optional)": "Account (optional)",
@@ -37064,7 +37064,7 @@ TRANSLATIONS = {
         "Delete the selected warranty record from the database": "Delete the selected warranty record from the database",
         "Description / Payee": "Description / Payee",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -39382,7 +39382,7 @@ TRANSLATIONS = {
         "APR Interest Rate (%):": "APR Interest Rate (%):",
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration ROI:": "ତ୍ୱରିତ ROI :",
         "Account (optional)": "Account (optional)",
@@ -39707,7 +39707,7 @@ TRANSLATIONS = {
         "Delete the selected warranty record from the database": "Delete the selected warranty record from the database",
         "Description / Payee": "Description / Payee",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -42217,7 +42217,7 @@ TRANSLATIONS = {
         "APR Interest Rate (%):": "APR Interest Rate (%):",
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration ROI:": "ROI acelerado :",
         "Account (optional)": "Account (optional)",
@@ -42515,7 +42515,7 @@ TRANSLATIONS = {
         "Delete the selected warranty record from the database": "Delete the selected warranty record from the database",
         "Description / Payee": "Description / Payee",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -44958,7 +44958,7 @@ TRANSLATIONS = {
         "APR Interest Rate (%):": "APR Interest Rate (%):",
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration ROI:": "Ускоренный ROI :",
         "Account (optional)": "Account (optional)",
@@ -45256,7 +45256,7 @@ TRANSLATIONS = {
         "Delete the selected warranty record from the database": "Delete the selected warranty record from the database",
         "Description / Payee": "Description / Payee",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -47701,7 +47701,7 @@ TRANSLATIONS = {
         "APR Interest Rate (%):": "APR Interest Rate (%):",
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration ROI:": "ROI acelerado :",
         "Account (optional)": "Account (optional)",
@@ -47999,7 +47999,7 @@ TRANSLATIONS = {
         "Delete the selected warranty record from the database": "Delete the selected warranty record from the database",
         "Description / Payee": "Description / Payee",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -50448,7 +50448,7 @@ TRANSLATIONS = {
         "APR Interest Rate (%):": "APR Interest Rate (%):",
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration ROI:": "வேகமான ROI :",
         "Account (optional)": "Account (optional)",
@@ -50745,7 +50745,7 @@ TRANSLATIONS = {
         "Delete the selected warranty record from the database": "Delete the selected warranty record from the database",
         "Description / Payee": "Description / Payee",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -53188,7 +53188,7 @@ TRANSLATIONS = {
         "APR Interest Rate (%):": "APR Interest Rate (%):",
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration ROI:": "వేగవంతమైన ROI :",
         "Account (optional)": "Account (optional)",
@@ -53486,7 +53486,7 @@ TRANSLATIONS = {
         "Delete the selected warranty record from the database": "Delete the selected warranty record from the database",
         "Description / Payee": "Description / Payee",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -55886,7 +55886,7 @@ TRANSLATIONS = {
         "AUTHORIZED SIGNATURE": "AUTHORIZED SIGNATURE",
         "Aadhaar Number:": "Aadhaar Number:",
         "Abinesh Personal Finance Tracker": "Abinesh Personal Finance Tracker",
-        "Abinesh Personal Finance • v1.0.33.0 Reference": "Abinesh Personal Finance • v1.0.33.0 Reference",
+        "Abinesh Personal Finance • v1.0.35.0 Reference": "Abinesh Personal Finance • v1.0.35.0 Reference",
         "Absolute Return: 0 %": "Absolute Return: 0 %",
         "Acceleration Benefit": "Acceleration Benefit",
         "Acceleration ROI:": "Hızlandırılmış ROI :",
@@ -56189,7 +56189,7 @@ TRANSLATIONS = {
         "Delete the selected warranty record from the database": "Delete the selected warranty record from the database",
         "Description / Payee": "Description / Payee",
         "Details Board:": "Details Board:",
-        "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.33.0",
+        "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0": "Developer : BALASUNDAR S\\nApplication Version : 1.0.35.0",
         "Digital Identity Vault": "Digital Identity Vault",
         "Digital Receipt & Expiry Vault": "Digital Receipt & Expiry Vault",
         "Digital Sign-off Timestamp:": "Digital Sign-off Timestamp:",
@@ -59969,7 +59969,7 @@ class PremiumAboutDialog(AnimatedDialog):
         title_label.setWordWrap(True)
         
         # Details
-        details_label = QLabel(_t("Developer : BALASUNDAR S\nApplication Version : 1.0.33.0"))
+        details_label = QLabel(_t("Developer : BALASUNDAR S\nApplication Version : 1.0.35.0"))
         details_label.setStyleSheet("""
             font-size: 15px; 
             color: #94a3b8; 
@@ -60358,7 +60358,7 @@ class PremiumHelpDialog(AnimatedDialog):
         footer.setStyleSheet("border-top: 1px solid rgba(255,255,255,0.03);")
         f_layout = QHBoxLayout(footer)
         f_layout.setContentsMargins(20, 0, 20, 0)
-        f_info = QLabel(_t("Abinesh Personal Finance • v1.0.33.0 Reference"))
+        f_info = QLabel(_t("Abinesh Personal Finance • v1.0.35.0 Reference"))
         f_info.setStyleSheet("color: rgba(148, 163, 184, 0.4); font-size: 9px;")
         f_layout.addWidget(f_info)
         f_layout.addStretch()
@@ -127025,56 +127025,38 @@ class ModernCalculatorDialog(QDialog):
             pass
 
         super().__init__(resolved_parent)
-        self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint | Qt.WindowType.Dialog)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.resize(900, 600)
-        
+        self.setWindowTitle(_t(title))
+        _suite_enable_window_controls(self)
+        self.setStyleSheet("QDialog { background-color: #141419; }")
+        self.resize(920, 620)
+        self.setMinimumSize(640, 460)
+
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(0, 0, 0, 0)
-        
+
         self.container = QFrame()
+        self.container.setObjectName("calcPopupContainer")
         self.container.setStyleSheet("""
-            QFrame {
-                background-color: rgba(20, 20, 25, 0.95);
-                border: 1px solid rgba(255, 255, 255, 0.1);
-                border-radius: 16px;
+            QFrame#calcPopupContainer {
+                background-color: #141419;
+                border: none;
             }
         """)
         self.layout.addWidget(self.container)
-        
+
         self.main_layout = QVBoxLayout(self.container)
-        self.main_layout.setContentsMargins(20, 20, 20, 20)
-        
+        self.main_layout.setContentsMargins(22, 18, 22, 20)
+        self.main_layout.setSpacing(12)
+
         header = QHBoxLayout()
         title_lbl = QLabel(_t(title))
-        title_lbl.setStyleSheet("font-size: 24px; font-weight: bold; color: white; background: transparent; border: none;")
-        
-        close_btn = QPushButton(_t("×"))
-        close_btn.setFixedSize(30, 30)
-        close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        close_btn.clicked.connect(self.close)
-        close_btn.setStyleSheet("""
-            QPushButton { color: #888; font-size: 20px; border: none; background: transparent; }
-            QPushButton:hover { color: white; background: rgba(255,255,255,0.1); border-radius: 15px; }
-        """)
-        
+        title_lbl.setStyleSheet("font-size: 22px; font-weight: bold; color: #f8fafc; background: transparent; border: none;")
         header.addWidget(title_lbl)
         header.addStretch()
-        header.addWidget(close_btn)
         self.main_layout.addLayout(header)
-        
+
         self.content_layout = QHBoxLayout()
         self.main_layout.addLayout(self.content_layout)
-
-    def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton:
-            self.drag_pos = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
-            event.accept()
-
-    def mouseMoveEvent(self, event):
-        if event.buttons() == Qt.MouseButton.LeftButton and hasattr(self, 'drag_pos') and self.drag_pos is not None:
-            self.move(event.globalPosition().toPoint() - self.drag_pos)
-            event.accept()
 
 class ModernEMICalculator(ModernCalculatorDialog):
     def __init__(self, parent=None):
@@ -132222,6 +132204,23 @@ class ToolsCalculatorsWidget(QWidget):
         "Everyday",
     ]
 
+    _CAT_COLORS = {
+        "Loans & Debt": ("#60a5fa", "rgba(96, 165, 250, 0.14)", "rgba(96, 165, 250, 0.35)"),
+        "Investments": ("#34d399", "rgba(52, 211, 153, 0.14)", "rgba(52, 211, 153, 0.35)"),
+        "Govt & Tax": ("#fbbf24", "rgba(251, 191, 36, 0.14)", "rgba(251, 191, 36, 0.35)"),
+        "Banking": ("#38bdf8", "rgba(56, 189, 248, 0.14)", "rgba(56, 189, 248, 0.35)"),
+        "Property & Energy": ("#c084fc", "rgba(192, 132, 252, 0.14)", "rgba(192, 132, 252, 0.35)"),
+        "Everyday": ("#fb7185", "rgba(251, 113, 133, 0.14)", "rgba(251, 113, 133, 0.35)"),
+    }
+
+    class _ToolCardFrame(QFrame):
+        clicked = pyqtSignal()
+
+        def mouseReleaseEvent(self, event):
+            if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+                self.clicked.emit()
+            super().mouseReleaseEvent(event)
+
     def __init__(self, db, main_window):
         super().__init__()
         self.db = db
@@ -132229,25 +132228,44 @@ class ToolsCalculatorsWidget(QWidget):
         self._active_category = "All"
         self._tool_entries = []
         self._cat_buttons = {}
+        self._current_cols = 4
         self._setup_ui()
 
     def _setup_ui(self):
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setStyleSheet("background: transparent;")
+        self._scroll = QScrollArea()
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll.setStyleSheet("""
+            QScrollArea { background: transparent; border: none; }
+            QScrollBar:vertical {
+                background: transparent;
+                width: 8px;
+                margin: 2px 0;
+            }
+            QScrollBar::handle:vertical {
+                background: rgba(148, 163, 184, 0.30);
+                border-radius: 4px;
+                min-height: 28px;
+            }
+            QScrollBar::handle:vertical:hover {
+                background: rgba(56, 189, 248, 0.55);
+            }
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+                height: 0px;
+            }
+        """)
         content_widget = QWidget()
         content_widget.setStyleSheet("background: transparent;")
         layout = QVBoxLayout(content_widget)
-        layout.setContentsMargins(20, 20, 20, 20)
-        layout.setSpacing(12)
+        layout.setContentsMargins(22, 18, 22, 22)
+        layout.setSpacing(14)
 
         # Header + count pill + live search bar
         header_layout = QHBoxLayout()
         header_layout.setSpacing(12)
-        title = DiamondTextLabel("Financial Tools Suite", font_size=28, bold=True)
+        title = DiamondTextLabel("Financial Tools Suite", font_size=26, bold=True)
         header_layout.addWidget(title)
         self.count_label = QLabel("")
         self.count_label.setStyleSheet("""
@@ -132256,7 +132274,7 @@ class ToolsCalculatorsWidget(QWidget):
                 background: rgba(56, 189, 248, 0.12);
                 border: 1px solid rgba(56, 189, 248, 0.30);
                 border-radius: 12px;
-                padding: 4px 10px;
+                padding: 4px 11px;
                 font-size: 11px;
                 font-weight: 700;
             }
@@ -132267,44 +132285,50 @@ class ToolsCalculatorsWidget(QWidget):
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText(_t("🔍 Search calculators..."))
         self.search_input.setClearButtonEnabled(True)
-        self.search_input.setMinimumWidth(300)
-        self.search_input.setMaximumWidth(380)
+        self.search_input.setMinimumWidth(260)
+        self.search_input.setMaximumWidth(360)
+        self.search_input.setFixedHeight(36)
         self.search_input.setStyleSheet("""
             QLineEdit {
-                background: rgba(255, 255, 255, 0.07);
-                color: white;
-                border: 1px solid rgba(255, 255, 255, 0.16);
+                background: rgba(15, 23, 42, 0.72);
+                color: #f8fafc;
+                border: 1px solid rgba(148, 163, 184, 0.22);
                 border-radius: 18px;
-                padding: 7px 14px;
-                font-size: 13px;
+                padding: 0px 14px;
+                font-size: 12px;
             }
             QLineEdit:focus {
                 border: 1px solid #38bdf8;
-                background: rgba(255, 255, 255, 0.11);
+                background: rgba(15, 23, 42, 0.92);
             }
         """)
         self.search_input.textChanged.connect(self._apply_filters)
         header_layout.addWidget(self.search_input)
         layout.addLayout(header_layout)
 
-        # Category filter chip bar
+        # Category filter chip bar (compact so all 7 categories are visible)
         chip_scroll = QScrollArea()
         chip_scroll.setWidgetResizable(True)
-        chip_scroll.setFixedHeight(44)
+        chip_scroll.setFixedHeight(42)
         chip_scroll.setFrameShape(QFrame.Shape.NoFrame)
         chip_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        chip_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        chip_scroll.setStyleSheet("background: transparent;")
+        chip_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        chip_scroll.setStyleSheet("""
+            QScrollArea { background: transparent; border: none; }
+            QScrollBar:horizontal { height: 4px; background: transparent; }
+            QScrollBar::handle:horizontal { background: rgba(148,163,184,0.3); border-radius: 2px; }
+        """)
         chip_holder = QWidget()
         chip_holder.setStyleSheet("background: transparent;")
         chip_layout = QHBoxLayout(chip_holder)
         chip_layout.setContentsMargins(0, 2, 0, 2)
-        chip_layout.setSpacing(8)
+        chip_layout.setSpacing(6)
 
         for cat in self._CATEGORIES:
             btn = QPushButton(_t(cat).replace("&", "&&"))
             btn.setCheckable(True)
             btn.setChecked(cat == "All")
+            btn.setFixedHeight(32)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda checked=False, c=cat: self._select_category(c))
             self._cat_buttons[cat] = btn
@@ -132366,8 +132390,9 @@ class ToolsCalculatorsWidget(QWidget):
         ]
 
         self.grid = QGridLayout()
-        self.grid.setSpacing(15)
-        self.grid.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        self.grid.setHorizontalSpacing(14)
+        self.grid.setVerticalSpacing(14)
+        self.grid.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         for name, desc, icon, func, category in tools:
             card = self._create_tool_card(name, desc, icon, func, category)
@@ -132398,8 +132423,8 @@ class ToolsCalculatorsWidget(QWidget):
         layout.addWidget(self.empty_box)
 
         layout.addStretch()
-        scroll.setWidget(content_widget)
-        main_layout.addWidget(scroll)
+        self._scroll.setWidget(content_widget)
+        main_layout.addWidget(self._scroll)
         self._apply_filters()
 
     def _update_chip_styles(self):
@@ -132411,10 +132436,10 @@ class ToolsCalculatorsWidget(QWidget):
                     QPushButton {
                         background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #0ea5e9, stop:1 #6366f1);
                         color: white;
-                        border: 1px solid rgba(255,255,255,0.35);
-                        border-radius: 15px;
-                        padding: 6px 14px;
-                        font-size: 12px;
+                        border: 1px solid rgba(255,255,255,0.32);
+                        border-radius: 16px;
+                        padding: 0px 13px;
+                        font-size: 11px;
                         font-weight: 700;
                     }
                 """)
@@ -132423,14 +132448,15 @@ class ToolsCalculatorsWidget(QWidget):
                     QPushButton {
                         background: rgba(255, 255, 255, 0.06);
                         color: #cbd5e1;
-                        border: 1px solid rgba(255, 255, 255, 0.12);
-                        border-radius: 15px;
-                        padding: 6px 14px;
-                        font-size: 12px;
+                        border: 1px solid rgba(255, 255, 255, 0.13);
+                        border-radius: 16px;
+                        padding: 0px 13px;
+                        font-size: 11px;
                         font-weight: 600;
                     }
                     QPushButton:hover {
                         background: rgba(255, 255, 255, 0.13);
+                        border: 1px solid rgba(56, 189, 248, 0.35);
                         color: white;
                     }
                 """)
@@ -132446,13 +132472,30 @@ class ToolsCalculatorsWidget(QWidget):
         self._update_chip_styles()
         self._apply_filters()
 
+    def _compute_cols(self):
+        vw = self._scroll.viewport().width() if hasattr(self, "_scroll") else self.width()
+        avail = max(0, vw - 44)
+        if avail <= 100:
+            return 4
+        return max(2, min(5, (avail + 14) // 214))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        new_cols = self._compute_cols()
+        if new_cols != self._current_cols:
+            self._apply_filters()
+
     def _apply_filters(self):
         query = (self.search_input.text() or "").strip().lower()
         # Clear current grid layout slots without deleting widgets
         while self.grid.count():
             self.grid.takeAt(0)
 
-        cols = 4
+        cols = self._compute_cols()
+        self._current_cols = cols
+        for c in range(6):
+            self.grid.setColumnStretch(c, 1 if c < cols else 0)
+
         visible = 0
         for entry in self._tool_entries:
             cat_ok = (self._active_category == "All" or entry["category"] == self._active_category)
@@ -132468,56 +132511,103 @@ class ToolsCalculatorsWidget(QWidget):
         self.empty_box.setVisible(visible == 0)
 
     def _create_tool_card(self, name, desc, icon, func, category=""):
-        btn = QPushButton()
-        btn.setToolTip(f"Open {name} to calculate {desc}")
-        btn.setFixedSize(220, 154) # Compact card with category badge
-        btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn.setStyleSheet("""
-            QPushButton {
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(255, 255, 255, 0.08), stop:1 rgba(255, 255, 255, 0.02));
-                border-radius: 16px;
-                border: 1px solid rgba(255, 255, 255, 0.1);
-                text-align: center;
-                padding: 15px;
-            }
-            QPushButton:hover {
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(255, 255, 255, 0.15), stop:1 rgba(255, 255, 255, 0.05));
-                border: 1px solid rgba(255, 255, 255, 0.3);
-                margin-top: -2px; /* Lift effect */
-            }
-            QPushButton:pressed {
-                background-color: rgba(255, 255, 255, 0.05);
-                margin-top: 2px;
-            }
+        accent, soft_bg, border_hi = self._CAT_COLORS.get(
+            category, ("#38bdf8", "rgba(56, 189, 248, 0.14)", "rgba(56, 189, 248, 0.35)")
+        )
+
+        card = self._ToolCardFrame()
+        card.setObjectName("toolCard")
+        card.setToolTip(f"Open {name} — {desc}")
+        card.setCursor(Qt.CursorShape.PointingHandCursor)
+        card.setMinimumWidth(185)
+        card.setFixedHeight(158)
+        card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        card.setStyleSheet(f"""
+            QFrame#toolCard {{
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                    stop:0 rgba(22, 32, 52, 0.90),
+                    stop:1 rgba(13, 19, 33, 0.85));
+                border-radius: 14px;
+                border: 1px solid rgba(148, 163, 184, 0.16);
+            }}
+            QFrame#toolCard:hover {{
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                    stop:0 rgba(30, 44, 70, 0.96),
+                    stop:1 rgba(17, 26, 44, 0.92));
+                border: 1px solid {border_hi};
+            }}
         """)
-        
-        btn.setMinimumHeight(150)
-        card_layout = QVBoxLayout(btn)
-        card_layout.setSpacing(5)
-        
-        icon_lbl = QLabel(icon)
-        icon_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        icon_lbl.setStyleSheet("font-size: 36px; background: transparent; border: none;")
-        card_layout.addWidget(icon_lbl)
-        
+
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(12, 14, 12, 12)
+        card_layout.setSpacing(6)
+        card_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        icon_box = QLabel(icon)
+        icon_box.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        icon_box.setFixedSize(46, 42)
+        icon_box.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        icon_box.setStyleSheet(f"""
+            QLabel {{
+                font-size: 22px;
+                background: {soft_bg};
+                border: 1px solid {border_hi};
+                border-radius: 12px;
+                padding: 0px;
+                color: white;
+            }}
+        """)
+        card_layout.addWidget(icon_box, alignment=Qt.AlignmentFlag.AlignCenter)
+
         title_lbl = QLabel(name)
         title_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title_lbl.setStyleSheet("font-size: 15px; font-weight: bold; color: white; background: transparent; border: none;")
         title_lbl.setWordWrap(True)
+        title_lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        title_lbl.setStyleSheet("""
+            QLabel {
+                font-size: 13px;
+                font-weight: 700;
+                color: #f8fafc;
+                background: transparent;
+                border: none;
+                padding: 0px;
+            }
+        """)
         card_layout.addWidget(title_lbl)
-        
+
         desc_lbl = QLabel(desc)
         desc_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        desc_lbl.setStyleSheet("font-size: 11px; color: #bbbbbb; background: transparent; border: none;")
+        desc_lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        desc_lbl.setStyleSheet("""
+            QLabel {
+                font-size: 11px;
+                color: #94a3b8;
+                background: transparent;
+                border: none;
+                padding: 0px;
+            }
+        """)
         card_layout.addWidget(desc_lbl)
+
         if category:
             cat_lbl = QLabel(_t(category))
             cat_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            cat_lbl.setStyleSheet("font-size: 9px; font-weight: 700; color: #38bdf8; background: transparent; border: none; letter-spacing: 0.3px;")
-            card_layout.addWidget(cat_lbl)
-        
-        btn.clicked.connect(func)
-        return btn
+            cat_lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+            cat_lbl.setStyleSheet(f"""
+                QLabel {{
+                    font-size: 10px;
+                    font-weight: 600;
+                    color: {accent};
+                    background: {soft_bg};
+                    border: none;
+                    border-radius: 8px;
+                    padding: 2px 9px;
+                }}
+            """)
+            card_layout.addWidget(cat_lbl, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        card.clicked.connect(func)
+        return card
 
     def _open_emi(self):
         d = ModernEMICalculator(self)
