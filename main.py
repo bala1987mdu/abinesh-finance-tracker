@@ -76200,6 +76200,7 @@ class DatabaseManager:
         """Run full DB initialization in background so main thread never blocks on first query."""
         try:
             self._execute("SELECT 1")  # triggers lazy init on background thread
+            self._execute("PRAGMA optimize", commit=False)
         except Exception:
             pass
 
@@ -76208,6 +76209,7 @@ class DatabaseManager:
             # Increase timeout for high-concurrency/large-dataset operations
             conn = sqlite3.connect(self.db_path, timeout=30, check_same_thread=False)
             conn.isolation_level = "DEFERRED"
+            conn.execute("PRAGMA busy_timeout = 30000")
             # Optimization: Use WAL mode if possible for better performance with 50M entries
             # However, keeping DELETE mode as requested by existing code logic but optimizing other pragmas.
             conn.execute("PRAGMA journal_mode=WAL")   # WAL: allows concurrent reads during init, prevents main-thread stall
