@@ -57897,6 +57897,11 @@ def dedup_leading_icons(text):
     return text
 
 
+from functools import lru_cache as _lru_cache
+_RE_LEAD_SYM = re.compile(r"^([^\w\s]+)")
+_RE_TRAIL_SYM = re.compile(r"([^\w\s]+)$")
+
+@_lru_cache(maxsize=4096)
 def translate_text(text, target_lang="English"):
     if not text:
         return text
@@ -57910,8 +57915,8 @@ def translate_text(text, target_lang="English"):
     if t_clean in lang_dict:
         return dedup_leading_icons(lang_dict[t_clean])
     # Check symbol/emoji stripped version
-    lead = re.match(r'^([^\w\s]+)', text)
-    trail = re.search(r'([^\w\s]+)$', text)
+    lead = _RE_LEAD_SYM.match(text)
+    trail = _RE_TRAIL_SYM.search(text)
     p = lead.group(1) if lead else ""
     s = trail.group(1) if trail else ""
     core = text.strip()
